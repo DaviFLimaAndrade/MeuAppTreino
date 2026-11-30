@@ -38,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -206,7 +207,10 @@ private fun ExercicioDialog(
         mutableStateOf(inicial?.kg?.takeIf { it > 0 }?.let { fmtKg(it) } ?: "")
     }
     var tipo by remember { mutableStateOf(inicial?.tipo ?: TipoCarga.TOTAL) }
-    var reps by remember { mutableStateOf("") }
+    // Reps por série (uma caixinha por série do exercício)
+    val repsSerie = remember {
+        mutableStateListOf<String>().apply { repeat(numSeries(inicial?.series ?: "3x")) { add("") } }
+    }
     var sensacao by remember { mutableStateOf("") }
     var nota by remember { mutableStateOf(inicial?.nota ?: "") }
     var detalhes by remember { mutableStateOf(inicial == null) }
@@ -247,6 +251,20 @@ private fun ExercicioDialog(
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(0.dp),
                         ) { Text((if (v > 0) "+" else "−") + fmtKg(Math.abs(v))) }
+                    }
+                }
+                Text("Reps por série", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    repsSerie.forEachIndexed { i, v ->
+                        OutlinedTextField(
+                            value = v,
+                            onValueChange = { novo -> repsSerie[i] = novo.filter { it.isDigit() }.take(3) },
+                            label = { Text("S${i + 1}") },
+                            singleLine = true,
+                            textStyle = TextStyle(fontSize = 18.sp, textAlign = TextAlign.Center),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
                 Text("Como foi?", style = MaterialTheme.typography.labelMedium)
@@ -293,11 +311,6 @@ private fun ExercicioDialog(
                         }
                     }
                     OutlinedTextField(
-                        value = reps, onValueChange = { reps = it },
-                        label = { Text("Reps de hoje (ex.: 10, 10, 9)") }, singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
                         value = nota, onValueChange = { nota = it },
                         label = { Text("Observação") },
                         modifier = Modifier.fillMaxWidth(),
@@ -330,6 +343,7 @@ private fun ExercicioDialog(
                 enabled = nome.isNotBlank(),
                 onClick = {
                     val kg = parseKg(kgTexto) ?: 0.0
+                    val reps = repsSerie.filter { it.isNotBlank() }.joinToString(", ")
                     val base = inicial ?: Exercicio(novoId(), "", grupo, "", 0.0, tipo, "", emptyList())
                     val mudouCarga = inicial == null || kg != inicial.kg
                     val registrar = (mudouCarga && kg > 0) || reps.isNotBlank() || sensacao.isNotBlank()

@@ -52,6 +52,8 @@ data class AppData(
     val aguaMl: Int,
     /** Data em que o ciclo começou (dia do Lower A). */
     val cicloInicio: String,
+    /** Versão do programa de treino; ao mudar o programa, os dados antigos são migrados. */
+    val programaVersao: Int = 1,
 )
 
 // ---------- Constantes ----------
@@ -145,6 +147,10 @@ fun faixaReps(series: String): Pair<Int, Int>? {
     val max = m.groupValues[2].toIntOrNull() ?: min
     return min to max
 }
+
+/** Número de séries a partir de "3x8–10" (3). */
+fun numSeries(series: String): Int =
+    Regex("^\\s*(\\d+)\\s*x").find(series)?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(1, 8) ?: 3
 
 fun repsFeitas(s: String): List<Int> = Regex("\\d+").findAll(s).mapNotNull { it.value.toIntOrNull() }.toList()
 
@@ -305,93 +311,112 @@ fun trocasPara(refeicao: String, nome: String): List<String> {
     }
 }
 
-// ---------- Dados iniciais (cargas de nov/2026) ----------
+// ---------- Programa de treino ----------
+
+const val PROGRAMA_ATUAL = 2
+
+/** Modelo de um exercício do programa: nome, grupo, séries, carga inicial, tipo, nota e nomes antigos. */
+private data class Modelo(
+    val nome: String,
+    val grupo: String,
+    val series: String,
+    val kg: Double,
+    val tipo: TipoCarga,
+    val nota: String = "",
+    val antigos: List<String> = emptyList(),
+)
 
 object Padrao {
-    private fun ex(
-        nome: String,
-        grupo: String,
-        series: String,
-        kg: Double,
-        tipo: TipoCarga,
-        data: String,
-        nota: String = "",
-    ) = Exercicio(
-        id = novoId(),
-        nome = nome,
-        grupo = grupo,
-        series = series,
-        kg = kg,
-        tipo = tipo,
-        nota = nota,
-        historico = if (kg > 0) listOf(Registro(data, kg, "")) else emptyList(),
+    private val L = TipoCarga.POR_LADO
+    private val H = TipoCarga.CADA_HALTER
+    private val T = TipoCarga.TOTAL
+    private val C = TipoCarga.CORPO
+
+    /**
+     * Programa v2 (30/11/2026). Upper/lower em ciclo de 8 dias (2 treina, 2 descansa).
+     * Volume por ciclo: peito 20 séries (prioridade), costas 12, quadríceps 14, posterior 12,
+     * panturrilha 8, ombro lateral 7, bíceps/tríceps 6 cada. Trocas para poupar a coluna:
+     * stiff -> mesa flexora, remada curvada -> remada com peito apoiado, agachamento -> hack.
+     */
+    private val PROGRAMA: List<Pair<String, List<Modelo>>> = listOf(
+        "Lower A" to listOf(
+            Modelo("Agachamento no hack", "Quadríceps", "3x6–8", 10.0, L, "Costas apoiadas: poupa a coluna", listOf("Agachamento livre ou hack")),
+            Modelo("Leg press", "Quadríceps", "3x10–12", 50.0, T),
+            Modelo("Cadeira extensora", "Quadríceps", "3x12–15", 45.0, T, "Segure 1 s em cima"),
+            Modelo("Mesa flexora", "Posterior", "3x10–12", 0.0, T, "Substitui o stiff. Comece com 35–40 kg", listOf("Stiff")),
+            Modelo("Cadeira flexora", "Posterior", "3x10–12", 54.0, T),
+            Modelo("Panturrilha em pé", "Panturrilha", "4x10–15", 30.0, L, "Pausa de 1–2 s embaixo"),
+            Modelo("Abdominal no banco declinado", "Abdômen", "3x12–15", 5.0, T, "Anilha no peito"),
+            Modelo("Elevação de pernas", "Abdômen", "3x10–12", 0.0, C),
+        ),
+        "Upper A" to listOf(
+            Modelo("Supino reto com barra", "Peito", "4x6–8", 10.0, L),
+            Modelo("Supino inclinado com halteres", "Peito", "3x8–10", 14.0, H),
+            Modelo("Remada com peito apoiado", "Costas", "3x8–10", 0.0, H, "Substitui a remada curvada (poupa a coluna). Comece com 14–16 kg cada", listOf("Remada curvada")),
+            Modelo("Puxada frontal", "Costas", "3x8–12", 25.0, T),
+            Modelo("Crossover", "Peito", "3x12–15", 5.0, L),
+            Modelo("Elevação lateral", "Ombros", "3x12–15", 7.0, H),
+            Modelo("Rosca direta", "Bíceps", "3x8–12", 5.0, L),
+            Modelo("Tríceps na polia", "Tríceps", "3x10–12", 16.0, T),
+        ),
+        "Lower B" to listOf(
+            Modelo("Hip thrust", "Glúteos", "4x8–12", 40.0, T),
+            Modelo("RDL", "Posterior", "3x8–10", 45.0, T, "Técnica antes de carga: coluna neutra"),
+            Modelo("Agachamento búlgaro", "Quadríceps", "3x8–10", 5.0, H, "Cada perna"),
+            Modelo("Cadeira flexora", "Posterior", "3x10–12", 46.0, T),
+            Modelo("Cadeira extensora", "Quadríceps", "2x12–15", 45.0, T),
+            Modelo("Panturrilha em pé", "Panturrilha", "4x10–15", 30.0, L, "", listOf("Panturrilha no leg press")),
+            Modelo("Abdominal no banco declinado", "Abdômen", "3x12–15", 5.0, T, "Anilha no peito"),
+            Modelo("Elevação de pernas", "Abdômen", "3x10–12", 0.0, C),
+        ),
+        "Upper B" to listOf(
+            Modelo("Supino inclinado com halteres", "Peito", "4x6–8", 14.0, H),
+            Modelo("Supino reto", "Peito", "3x8–10", 10.0, L),
+            Modelo("Peck deck", "Peito", "3x12–15", 30.0, T),
+            Modelo("Remada baixa", "Costas", "3x10–12", 10.0, L),
+            Modelo("Puxada supinada", "Costas", "3x8–12", 30.0, T),
+            Modelo("Elevação lateral", "Ombros", "4x12–15", 7.0, H),
+            Modelo("Face pull", "Ombros", "3x12–15", 15.0, T),
+            Modelo("Rosca martelo", "Bíceps", "3x10–12", 12.0, H),
+            Modelo("Tríceps testa com halter", "Tríceps", "3x10–12", 16.0, T, "", listOf("Tríceps testa")),
+        ),
     )
+
+    /**
+     * Monta o programa atual. Se [antigos] vierem (dados já salvos no celular),
+     * cada exercício herda a carga e o histórico do equivalente antigo, pelo nome.
+     */
+    fun programa(antigos: List<Treino> = emptyList()): List<Treino> = PROGRAMA.map { (nomeTreino, modelos) ->
+        val velho = antigos.firstOrNull { it.nome == nomeTreino }?.exercicios.orEmpty()
+        Treino(
+            id = antigos.firstOrNull { it.nome == nomeTreino }?.id ?: novoId(),
+            nome = nomeTreino,
+            exercicios = modelos.map { m ->
+                val achado = velho.firstOrNull { it.nome == m.nome } ?: velho.firstOrNull { it.nome in m.antigos }
+                val herdaCarga = achado != null && achado.kg > 0 && achado.tipo == m.tipo && achado.nome == m.nome
+                Exercicio(
+                    id = achado?.id ?: novoId(),
+                    nome = m.nome,
+                    grupo = m.grupo,
+                    series = m.series,
+                    kg = if (herdaCarga) achado!!.kg else m.kg,
+                    tipo = m.tipo,
+                    nota = m.nota,
+                    historico = when {
+                        achado != null && achado.nome == m.nome -> achado.historico
+                        achado != null && m.kg > 0 -> achado.historico // renomeado, mesmo movimento
+                        m.kg > 0 -> listOf(Registro("2026-11-30", m.kg, ""))
+                        else -> emptyList()
+                    },
+                )
+            },
+        )
+    }
 
     private fun item(refeicao: Int, nome: String) =
         ItemDieta(novoId(), REFEICOES[refeicao], nome, false)
 
     fun dados(): AppData {
-        val la = "2026-11-14"
-        val ua = "2026-11-15"
-        val lb = "2026-11-18"
-        val ub = "2026-11-19"
-
-        // Lower A: 14/11 e 22/11
-        fun h(kg1: Double, kg2: Double, s2: String = "") =
-            listOf(Registro(la, kg1, ""), Registro("2026-11-22", kg2, "", s2))
-        val lowerA = Treino(
-            novoId(), "Lower A", listOf(
-                ex("Agachamento livre ou hack", "Quadríceps", "3x6–8", 10.0, TipoCarga.POR_LADO, la, "5 e 7 kg/lado = aquecimento")
-                    .copy(historico = h(10.0, 10.0, "facil")),
-                ex("Leg press", "Quadríceps", "3x10–12", 50.0, TipoCarga.TOTAL, la).copy(historico = h(40.0, 50.0, "facil")),
-                ex("Stiff", "Posterior", "3x8–10", 25.0, TipoCarga.TOTAL, la).copy(historico = h(20.0, 25.0, "facil")),
-                ex("Cadeira extensora", "Quadríceps", "3x12–15", 45.0, TipoCarga.TOTAL, la, "Confira a execução: subiu de 20 para 45")
-                    .copy(historico = h(20.0, 45.0)),
-                ex("Cadeira flexora", "Posterior", "3x12", 54.0, TipoCarga.TOTAL, la).copy(historico = h(40.0, 54.0)),
-                ex("Panturrilha em pé", "Panturrilha", "3x12–15", 30.0, TipoCarga.POR_LADO, la).copy(historico = h(20.0, 30.0)),
-                ex("Abdominal no banco declinado", "Abdômen", "3x12–15", 0.0, TipoCarga.CORPO, la)
-                    .copy(historico = listOf(Registro("2026-11-22", 0.0, "", "facil"))),
-                ex("Elevação de pernas", "Abdômen", "3x10–12", 0.0, TipoCarga.CORPO, la)
-                    .copy(historico = listOf(Registro("2026-11-22", 0.0, "8"))),
-            )
-        )
-        val upperA = Treino(
-            novoId(), "Upper A", listOf(
-                ex("Supino reto com barra", "Peito", "4x6–8", 5.0, TipoCarga.POR_LADO, ua),
-                ex("Supino inclinado com halteres", "Peito", "3x8–10", 12.0, TipoCarga.CADA_HALTER, ua),
-                ex("Crossover", "Peito", "3x12–15", 0.0, TipoCarga.POR_LADO, ua, "Em 15/11 fez peck deck com 25 kg"),
-                ex("Remada curvada", "Costas", "3x8–10", 25.0, TipoCarga.TOTAL, ua),
-                ex("Puxada frontal", "Costas", "3x10–12", 25.0, TipoCarga.TOTAL, ua),
-                ex("Elevação lateral", "Ombros", "3x12–15", 7.0, TipoCarga.CADA_HALTER, ua),
-                ex("Rosca direta", "Bíceps", "2x10–12", 2.5, TipoCarga.POR_LADO, ua),
-                ex("Tríceps na polia", "Tríceps", "2x10–12", 18.0, TipoCarga.TOTAL, ua),
-            )
-        )
-        val lowerB = Treino(
-            novoId(), "Lower B", listOf(
-                ex("RDL", "Posterior", "3x8–10", 70.0, TipoCarga.TOTAL, lb, "Barra fina"),
-                ex("Hip thrust", "Glúteos", "3x10–12", 40.0, TipoCarga.TOTAL, lb),
-                ex("Agachamento búlgaro", "Quadríceps", "3x8–10 cada perna", 5.0, TipoCarga.CADA_HALTER, lb),
-                ex("Cadeira flexora", "Posterior", "3x12", 46.0, TipoCarga.TOTAL, lb),
-                ex("Panturrilha no leg press", "Panturrilha", "3x12–15", 25.0, TipoCarga.POR_LADO, lb),
-                ex("Abdominal no banco declinado", "Abdômen", "3x12–15", 0.0, TipoCarga.CORPO, lb, "3x12 em 18/11"),
-                ex("Elevação de pernas", "Abdômen", "3x10–12", 0.0, TipoCarga.CORPO, lb, "3x6 em 18/11"),
-            )
-        )
-        val upperB = Treino(
-            novoId(), "Upper B", listOf(
-                ex("Supino inclinado com halteres", "Peito", "4x6–8", 12.0, TipoCarga.CADA_HALTER, ub),
-                ex("Supino reto", "Peito", "3x8–10", 7.5, TipoCarga.POR_LADO, ub),
-                ex("Peck deck", "Peito", "3x12–15", 26.0, TipoCarga.TOTAL, ub, "Em 19/11 usou +1 placa: confira o peso"),
-                ex("Remada baixa", "Costas", "3x10–12", 7.5, TipoCarga.POR_LADO, ub),
-                ex("Puxada supinada", "Costas", "3x8–12", 26.0, TipoCarga.TOTAL, ub, "Em 19/11 usou +1 placa: confira o peso"),
-                ex("Elevação lateral", "Ombros", "3x12–15", 7.0, TipoCarga.CADA_HALTER, ub, "13 reps em 19/11"),
-                ex("Face pull", "Ombros", "2x15", 20.0, TipoCarga.TOTAL, ub, "2x10 em 19/11: próximo com 15 kg"),
-                ex("Rosca martelo", "Bíceps", "2x10–12", 12.0, TipoCarga.CADA_HALTER, ub, "10 reps em 19/11"),
-                ex("Tríceps testa", "Tríceps", "2x10–12", 10.0, TipoCarga.TOTAL, ub, "10 reps em 19/11"),
-            )
-        )
-
         val dieta = listOf(
             item(0, "2 ovos"),
             item(0, "Muçarela (1 fatia, 20 g)"),
@@ -417,13 +442,13 @@ object Padrao {
             item(3, "Legumes cozidos (mín. 100 g)"),
             item(3, "Salada de folhas"),
         )
-
         return AppData(
-            treinos = listOf(lowerA, upperA, lowerB, upperB),
+            treinos = programa(),
             dieta = dieta,
             dietaData = hoje(),
             aguaMl = 0,
-            cicloInicio = la,
+            cicloInicio = "2026-11-14",
+            programaVersao = PROGRAMA_ATUAL,
         )
     }
 }

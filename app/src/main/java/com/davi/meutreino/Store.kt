@@ -27,7 +27,12 @@ class Store(context: Context) {
 
     private fun carregar(): AppData {
         val json = prefs.getString(KEY, null) ?: return Padrao.dados()
-        return runCatching { fromJson(JSONObject(json)) }.getOrElse { Padrao.dados() }
+        val salvo = runCatching { fromJson(JSONObject(json)) }.getOrNull() ?: return Padrao.dados()
+        if (salvo.programaVersao >= PROGRAMA_ATUAL) return salvo
+        // Programa novo: troca os exercícios mantendo cargas, histórico, ciclo e dieta
+        val migrado = salvo.copy(treinos = Padrao.programa(salvo.treinos), programaVersao = PROGRAMA_ATUAL)
+        prefs.edit().putString(KEY, toJson(migrado).toString()).apply()
+        return migrado
     }
 
     private fun salvar() {
@@ -41,6 +46,7 @@ class Store(context: Context) {
             .put("dietaData", d.dietaData)
             .put("aguaMl", d.aguaMl)
             .put("cicloInicio", d.cicloInicio)
+            .put("programaVersao", d.programaVersao)
             .put("treinos", JSONArray().apply {
                 d.treinos.forEach { t ->
                     put(JSONObject()
@@ -113,6 +119,7 @@ class Store(context: Context) {
                 dietaData = o.optString("dietaData", hoje()),
                 aguaMl = o.optInt("aguaMl", 0),
                 cicloInicio = o.optString("cicloInicio", "2026-11-14"),
+                programaVersao = o.optInt("programaVersao", 1),
             )
         }
 
