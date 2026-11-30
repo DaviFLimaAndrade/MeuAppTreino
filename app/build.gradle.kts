@@ -16,6 +16,17 @@ android {
         versionName = "1.0"
     }
 
+    // Chave fixa (no repositório) para que cada APK novo atualize o app sem conflito.
+    // App pessoal: a chave não protege nada sensível.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("meutreino.keystore")
+            storePassword = "meutreino123"
+            keyAlias = "meutreino"
+            keyPassword = "meutreino123"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
