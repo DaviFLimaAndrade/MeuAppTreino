@@ -208,8 +208,12 @@ private fun ExercicioDialog(
     }
     var tipo by remember { mutableStateOf(inicial?.tipo ?: TipoCarga.TOTAL) }
     // Reps por série (uma caixinha por série do exercício)
+    // Começa com as reps do último treino (ou o topo da faixa) e ajusta com − / +
     val repsSerie = remember {
-        mutableStateListOf<String>().apply { repeat(numSeries(inicial?.series ?: "3x")) { add("") } }
+        val n = numSeries(inicial?.series ?: "3x")
+        val ultimas = repsFeitas(inicial?.historico?.lastOrNull()?.reps.orEmpty())
+        val padrao = faixaReps(inicial?.series ?: "")?.second ?: 10
+        mutableStateListOf<Int>().apply { repeat(n) { i -> add(ultimas.getOrNull(i) ?: ultimas.lastOrNull() ?: padrao) } }
     }
     var sensacao by remember { mutableStateOf("") }
     var nota by remember { mutableStateOf(inicial?.nota ?: "") }
@@ -254,17 +258,28 @@ private fun ExercicioDialog(
                     }
                 }
                 Text("Reps por série", style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    repsSerie.forEachIndexed { i, v ->
-                        OutlinedTextField(
-                            value = v,
-                            onValueChange = { novo -> repsSerie[i] = novo.filter { it.isDigit() }.take(3) },
-                            label = { Text("S${i + 1}") },
-                            singleLine = true,
-                            textStyle = TextStyle(fontSize = 18.sp, textAlign = TextAlign.Center),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f),
+                repsSerie.forEachIndexed { i, v ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("Série ${i + 1}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        OutlinedButton(
+                            onClick = { repsSerie[i] = (v - 1).coerceAtLeast(0) },
+                            contentPadding = PaddingValues(0.dp),
+                            modifier = Modifier.width(52.dp),
+                        ) { Text("−", fontSize = 20.sp) }
+                        Text(
+                            v.toString(),
+                            style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+                            modifier = Modifier.width(44.dp),
                         )
+                        OutlinedButton(
+                            onClick = { repsSerie[i] = (v + 1).coerceAtMost(99) },
+                            contentPadding = PaddingValues(0.dp),
+                            modifier = Modifier.width(52.dp),
+                        ) { Text("+", fontSize = 20.sp) }
                     }
                 }
                 Text("Como foi?", style = MaterialTheme.typography.labelMedium)
@@ -343,7 +358,7 @@ private fun ExercicioDialog(
                 enabled = nome.isNotBlank(),
                 onClick = {
                     val kg = parseKg(kgTexto) ?: 0.0
-                    val reps = repsSerie.filter { it.isNotBlank() }.joinToString(", ")
+                    val reps = repsSerie.filter { it > 0 }.joinToString(", ")
                     val base = inicial ?: Exercicio(novoId(), "", grupo, "", 0.0, tipo, "", emptyList())
                     val mudouCarga = inicial == null || kg != inicial.kg
                     val registrar = (mudouCarga && kg > 0) || reps.isNotBlank() || sensacao.isNotBlank()

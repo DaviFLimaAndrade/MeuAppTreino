@@ -47,6 +47,11 @@ class Store(context: Context) {
             .put("aguaMl", d.aguaMl)
             .put("cicloInicio", d.cicloInicio)
             .put("programaVersao", d.programaVersao)
+            .put("dietaHist", JSONArray().apply {
+                d.dietaHist.forEach { h ->
+                    put(JSONObject().put("d", h.data).put("f", h.feitos).put("t", h.total).put("a", h.aguaMl))
+                }
+            })
             .put("treinos", JSONArray().apply {
                 d.treinos.forEach { t ->
                     put(JSONObject()
@@ -120,6 +125,9 @@ class Store(context: Context) {
                 aguaMl = o.optInt("aguaMl", 0),
                 cicloInicio = o.optString("cicloInicio", "2026-11-14"),
                 programaVersao = o.optInt("programaVersao", 1),
+                dietaHist = (o.optJSONArray("dietaHist") ?: JSONArray()).objetos().map { h ->
+                    DiaDieta(h.optString("d"), h.optInt("f"), h.optInt("t"), h.optInt("a"))
+                },
             )
         }
 

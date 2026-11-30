@@ -45,6 +45,9 @@ data class ItemDieta(
     val trocadoPor: String = "",
 )
 
+/** Resumo de um dia de dieta: itens cumpridos, total e água. */
+data class DiaDieta(val data: String, val feitos: Int, val total: Int, val aguaMl: Int)
+
 data class AppData(
     val treinos: List<Treino>,
     val dieta: List<ItemDieta>,
@@ -54,6 +57,8 @@ data class AppData(
     val cicloInicio: String,
     /** Versão do programa de treino; ao mudar o programa, os dados antigos são migrados. */
     val programaVersao: Int = 1,
+    /** Histórico dos dias anteriores, para o gráfico de constância. */
+    val dietaHist: List<DiaDieta> = emptyList(),
 )
 
 // ---------- Constantes ----------
@@ -266,8 +271,16 @@ fun AppData.removerExercicio(treinoId: String, exId: String): AppData = copy(
 fun AppData.alternarItem(id: String): AppData =
     copy(dieta = dieta.map { if (it.id == id) it.copy(feito = !it.feito) else it })
 
-fun AppData.novoDia(data: String): AppData =
-    copy(dieta = dieta.map { it.copy(feito = false, trocadoPor = "") }, aguaMl = 0, dietaData = data)
+fun AppData.novoDia(data: String): AppData {
+    val resumo = DiaDieta(dietaData, dieta.count { it.feito }, dieta.size, aguaMl)
+    val hist = (dietaHist.filterNot { it.data == dietaData } + resumo).sortedBy { it.data }.takeLast(365)
+    return copy(
+        dieta = dieta.map { it.copy(feito = false, trocadoPor = "") },
+        aguaMl = 0,
+        dietaData = data,
+        dietaHist = hist,
+    )
+}
 
 fun AppData.trocarItem(id: String, substituto: String): AppData =
     copy(dieta = dieta.map { if (it.id == id) it.copy(feito = substituto.isNotBlank(), trocadoPor = substituto) else it })
@@ -290,23 +303,21 @@ private val TROCA_ARROZ = listOf(
     "Mandioca assada (210 g)",
 )
 
-/** Opções de troca equivalentes para um item, conforme a refeição. */
+/** Opções de troca equivalentes para um item, conforme a refeição (busca por palavra-chave). */
 fun trocasPara(refeicao: String, nome: String): List<String> {
     val n = nome.lowercase()
-    val cafe = refeicao == REFEICOES[0]
-    val almoco = refeicao == REFEICOES[1]
-    val jantar = refeicao == REFEICOES[3]
+    val r = refeicao.lowercase()
+    val cafe = r.startsWith("08") || "café" in r
+    val jantar = r.startsWith("21") || "jantar" in r
     return when {
-        cafe && n.startsWith("pão francês") -> listOf("Pão de forma (2 fatias, 50 g)", "Aveia (40 g)", "Tapioca (60 g)")
-        cafe && n.startsWith("banana") -> listOf("Mamão (250 g)", "Abacaxi (200 g)", "Melancia (380 g)")
-        almoco && n.startsWith("frango") -> TROCA_FRANGO
-        jantar && n.startsWith("frango") -> TROCA_FRANGO + "3 ovos (148 g)"
-        almoco && n.startsWith("arroz") -> TROCA_ARROZ
-        jantar && n.startsWith("arroz") -> TROCA_ARROZ + listOf(
+        "pão franc" in n && !jantar -> listOf("Pão de forma (2 fatias, 50 g)", "Aveia (40 g)", "Tapioca (60 g)")
+        "banana" in n && cafe -> listOf("Mamão (250 g)", "Abacaxi (200 g)", "Melancia (380 g)")
+        "frango" in n -> if (jantar) TROCA_FRANGO + "3 ovos (148 g)" else TROCA_FRANGO
+        "arroz" in n -> if (jantar) TROCA_ARROZ + listOf(
             "Pão francês (2 unid., 100 g)", "Rap10 (3 unid., 120 g)",
             "Pão de forma (6 fatias, 150 g)", "Pão de hambúrguer (2 unid., 140 g)",
-        )
-        almoco && n.startsWith("feijão") -> listOf("Lentilha cozida (135 g)", "Grão-de-bico cozido (120 g)")
+        ) else TROCA_ARROZ
+        "feij" in n -> listOf("Lentilha cozida (135 g)", "Grão-de-bico cozido (120 g)")
         else -> emptyList()
     }
 }
