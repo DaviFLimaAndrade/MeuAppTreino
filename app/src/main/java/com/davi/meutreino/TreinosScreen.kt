@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -188,10 +189,9 @@ private fun ExercicioCard(ex: Exercicio, onClick: () -> Unit) {
         }
     }
 }
-
 /**
- * Primeiro toque: só a carga (com botões de ajuste) e como foi o treino.
- * Séries, forma de contar o peso, reps, observação, histórico e exclusão ficam em "Detalhes".
+ * Tela rápida: carga de todas as séries (com ± ), cada série com sua carga e reps (± ), e como foi.
+ * Nome, grupo, séries, forma de contar o peso, observação, histórico e exclusão ficam em "Detalhes".
  */
 @Composable
 private fun ExercicioDialog(
@@ -203,27 +203,39 @@ private fun ExercicioDialog(
     var nome by remember { mutableStateOf(inicial?.nome ?: "") }
     var grupo by remember { mutableStateOf(inicial?.grupo ?: GRUPOS.first()) }
     var series by remember { mutableStateOf(inicial?.series ?: "3x10–12") }
-    var kgTexto by remember {
-        mutableStateOf(inicial?.kg?.takeIf { it > 0 }?.let { fmtKg(it) } ?: "")
-    }
     var tipo by remember { mutableStateOf(inicial?.tipo ?: TipoCarga.TOTAL) }
-    // Reps por série (uma caixinha por série do exercício)
-    // Começa com as reps do último treino (ou o topo da faixa) e ajusta com − / +
-    val repsSerie = remember {
-        val n = numSeries(inicial?.series ?: "3x")
-        val ultimas = repsFeitas(inicial?.historico?.lastOrNull()?.reps.orEmpty())
-        val padrao = faixaReps(inicial?.series ?: "")?.second ?: 10
-        mutableStateListOf<Int>().apply { repeat(n) { i -> add(ultimas.getOrNull(i) ?: ultimas.lastOrNull() ?: padrao) } }
-    }
     var sensacao by remember { mutableStateOf("") }
     var nota by remember { mutableStateOf(inicial?.nota ?: "") }
     var detalhes by remember { mutableStateOf(inicial == null) }
     var confirmarExclusao by remember { mutableStateOf(false) }
 
-    fun passo(v: Double) {
-        val atual = parseKg(kgTexto) ?: 0.0
-        val novo = (Math.round((atual + v) * 10) / 10.0).coerceAtLeast(0.0)
-        kgTexto = fmtKg(novo)
+    // Séries: começa com o que foi feito no último treino (carga e reps de cada série)
+    val sets = remember {
+        val n = numSeries(inicial?.series ?: "3x")
+        val ultimo = inicial?.historico?.lastOrNull()
+        val antigas = ultimo?.series.orEmpty()
+        val repsAntigas = repsFeitas(ultimo?.reps.orEmpty())
+        val repsPadrao = faixaReps(inicial?.series ?: "")?.second ?: 10
+        val kgPadrao = inicial?.kg ?: 0.0
+        mutableStateListOf<Serie>().apply {
+            repeat(n) { i ->
+                val a = antigas.getOrNull(i)
+                add(
+                    Serie(
+                        kg = a?.kg ?: kgPadrao,
+                        reps = a?.reps ?: repsAntigas.getOrNull(i) ?: repsAntigas.lastOrNull() ?: repsPadrao,
+                    )
+                )
+            }
+        }
+    }
+    var kgTexto by remember { mutableStateOf(sets.maxOfOrNull { it.kg }?.takeIf { it > 0 }?.let { fmtKg(it) } ?: "") }
+    val passo = passoCarga(tipo, grupo, sets.maxOfOrNull { it.kg } ?: 0.0)
+
+    /** Muda a carga de todas as séries de uma vez. */
+    fun todas(v: Double) {
+        for (i in sets.indices) sets[i] = sets[i].copy(kg = v)
+        kgTexto = fmtKg(v)
     }
 
     AlertDialog(
@@ -232,7 +244,7 @@ private fun ExercicioDialog(
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (inicial != null) {
                     Text(
@@ -242,46 +254,51 @@ private fun ExercicioDialog(
                     )
                 }
                 OutlinedTextField(
-                    value = kgTexto, onValueChange = { kgTexto = it },
-                    label = { Text("Carga (kg)") }, singleLine = true,
-                    textStyle = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+                    value = kgTexto,
+                    onValueChange = { txt -> kgTexto = txt; parseKg(txt)?.let { v -> for (i in sets.indices) sets[i] = sets[i].copy(kg = v) } },
+                    label = { Text("Carga de todas as séries (kg)") }, singleLine = true,
+                    textStyle = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(-5.0, -2.5, 2.5, 5.0).forEach { v ->
                         OutlinedButton(
-                            onClick = { passo(v) },
+                            onClick = {
+                                val atual = parseKg(kgTexto) ?: 0.0
+                                todas((Math.round((atual + v) * 10) / 10.0).coerceAtLeast(0.0))
+                            },
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(0.dp),
                         ) { Text((if (v > 0) "+" else "−") + fmtKg(Math.abs(v))) }
                     }
                 }
-                Text("Reps por série", style = MaterialTheme.typography.labelMedium)
-                repsSerie.forEachIndexed { i, v ->
+
+                Text("Cada série (carga × reps)", style = MaterialTheme.typography.labelMedium)
+                sets.forEachIndexed { i, sr ->
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        Text("Série ${i + 1}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        OutlinedButton(
-                            onClick = { repsSerie[i] = (v - 1).coerceAtLeast(0) },
-                            contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier.width(52.dp),
-                        ) { Text("−", fontSize = 20.sp) }
-                        Text(
-                            v.toString(),
-                            style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
-                            modifier = Modifier.width(44.dp),
+                        Text("S${i + 1}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(26.dp))
+                        Ajuste(
+                            texto = fmtKg(sr.kg),
+                            unidade = "kg",
+                            onMenos = { sets[i] = sr.copy(kg = (Math.round((sr.kg - passo) * 10) / 10.0).coerceAtLeast(0.0)) },
+                            onMais = { sets[i] = sr.copy(kg = Math.round((sr.kg + passo) * 10) / 10.0) },
+                            modifier = Modifier.weight(1.2f),
                         )
-                        OutlinedButton(
-                            onClick = { repsSerie[i] = (v + 1).coerceAtMost(99) },
-                            contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier.width(52.dp),
-                        ) { Text("+", fontSize = 20.sp) }
+                        Ajuste(
+                            texto = sr.reps.toString(),
+                            unidade = "reps",
+                            onMenos = { sets[i] = sr.copy(reps = (sr.reps - 1).coerceAtLeast(0)) },
+                            onMais = { sets[i] = sr.copy(reps = (sr.reps + 1).coerceAtMost(99)) },
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
+
                 Text("Como foi?", style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     SENSACOES.forEach { (chave, rotulo) ->
@@ -312,7 +329,14 @@ private fun ExercicioDialog(
                         }
                     }
                     OutlinedTextField(
-                        value = series, onValueChange = { series = it },
+                        value = series,
+                        onValueChange = { txt ->
+                            series = txt
+                            // Ajusta o número de linhas de série ao que foi digitado (ex.: 4x8–10)
+                            val n = numSeries(txt)
+                            while (sets.size < n) sets.add(sets.lastOrNull() ?: Serie(parseKg(kgTexto) ?: 0.0, 10))
+                            while (sets.size > n) sets.removeAt(sets.lastIndex)
+                        },
                         label = { Text("Séries x reps") }, singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -334,10 +358,12 @@ private fun ExercicioDialog(
                     if (hist.isNotEmpty()) {
                         Text("Histórico", style = MaterialTheme.typography.labelMedium)
                         hist.takeLast(8).reversed().forEach { r ->
-                            val extra = listOf(r.reps, SENSACOES.toMap()[r.sensacao].orEmpty())
-                                .filter { it.isNotBlank() }.joinToString(" · ")
+                            val detalheSeries = if (r.series.isNotEmpty())
+                                r.series.joinToString(" | ") { "${fmtKg(it.kg)}x${it.reps}" }
+                            else listOf("${fmtKg(r.kg)} kg", r.reps).filter { it.isNotBlank() }.joinToString(" · ")
+                            val sens = SENSACOES.toMap()[r.sensacao]?.let { " · $it" }.orEmpty()
                             Text(
-                                "${fmtData(r.data)} · ${fmtKg(r.kg)} kg" + if (extra.isBlank()) "" else " · $extra",
+                                "${fmtData(r.data)} · $detalheSeries$sens",
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
@@ -357,23 +383,28 @@ private fun ExercicioDialog(
             TextButton(
                 enabled = nome.isNotBlank(),
                 onClick = {
-                    val kg = parseKg(kgTexto) ?: 0.0
-                    val reps = repsSerie.filter { it > 0 }.joinToString(", ")
+                    val feitas = sets.toList().filter { it.reps > 0 }
+                    val kgTopo = feitas.maxOfOrNull { it.kg } ?: (parseKg(kgTexto) ?: 0.0)
                     val base = inicial ?: Exercicio(novoId(), "", grupo, "", 0.0, tipo, "", emptyList())
-                    val mudouCarga = inicial == null || kg != inicial.kg
-                    val registrar = (mudouCarga && kg > 0) || reps.isNotBlank() || sensacao.isNotBlank()
+                    val registrar = feitas.isNotEmpty() || sensacao.isNotBlank() ||
+                        (kgTopo > 0 && (inicial == null || kgTopo != inicial.kg))
                     val novoHist = if (registrar) {
-                        val reg = Registro(hoje(), kg, reps.trim(), sensacao)
-                        // Um registro por dia: editar de novo no mesmo dia substitui o de hoje
-                        val semHoje = base.historico.filterNot { it.data == reg.data }
-                        (semHoje + reg).takeLast(60)
+                        val reg = Registro(
+                            data = hoje(),
+                            kg = kgTopo,
+                            reps = feitas.joinToString(", ") { it.reps.toString() },
+                            sensacao = sensacao,
+                            series = feitas,
+                        )
+                        // Um registro por dia: salvar de novo no mesmo dia substitui o de hoje
+                        (base.historico.filterNot { it.data == reg.data } + reg).takeLast(60)
                     } else base.historico
                     onSave(
                         base.copy(
                             nome = nome.trim(),
                             grupo = grupo,
                             series = series.trim(),
-                            kg = kg,
+                            kg = kgTopo,
                             tipo = tipo,
                             nota = nota.trim(),
                             historico = novoHist,
@@ -384,4 +415,31 @@ private fun ExercicioDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
+}
+
+/** Controle compacto "− valor +". */
+@Composable
+private fun Ajuste(
+    texto: String,
+    unidade: String,
+    onMenos: () -> Unit,
+    onMais: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        OutlinedButton(
+            onClick = onMenos,
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier.width(36.dp).height(36.dp),
+        ) { Text("−", fontSize = 18.sp) }
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(texto, style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+            Text(unidade, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        OutlinedButton(
+            onClick = onMais,
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier.width(36.dp).height(36.dp),
+        ) { Text("+", fontSize = 18.sp) }
+    }
 }

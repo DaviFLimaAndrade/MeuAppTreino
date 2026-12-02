@@ -69,7 +69,10 @@ class Store(context: Context) {
                                     .put("nota", e.nota)
                                     .put("historico", JSONArray().apply {
                                         e.historico.forEach { r ->
-                                            put(JSONObject().put("d", r.data).put("kg", r.kg).put("r", r.reps).put("s", r.sensacao))
+                                            put(JSONObject().put("d", r.data).put("kg", r.kg).put("r", r.reps).put("s", r.sensacao)
+                                                .put("sr", JSONArray().apply {
+                                                    r.series.forEach { x -> put(JSONObject().put("k", x.kg).put("n", x.reps)) }
+                                                }))
                                         }
                                     }))
                             }
@@ -103,7 +106,12 @@ class Store(context: Context) {
                                 .getOrDefault(TipoCarga.TOTAL),
                             nota = e.optString("nota", ""),
                             historico = (e.optJSONArray("historico") ?: JSONArray()).objetos().map { r ->
-                                Registro(r.optString("d"), r.optDouble("kg", 0.0), r.optString("r", ""), r.optString("s", ""))
+                                Registro(
+                                    r.optString("d"), r.optDouble("kg", 0.0), r.optString("r", ""), r.optString("s", ""),
+                                    (r.optJSONArray("sr") ?: JSONArray()).objetos().map { x ->
+                                        Serie(x.optDouble("k", 0.0), x.optInt("n", 0))
+                                    },
+                                )
                             },
                         )
                     },

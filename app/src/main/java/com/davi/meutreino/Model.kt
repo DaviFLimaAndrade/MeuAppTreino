@@ -16,7 +16,17 @@ enum class TipoCarga(val label: String, val mult: Double) {
 }
 
 /** sensacao: "facil", "ok", "pesado" ou "" (não informado). */
-data class Registro(val data: String, val kg: Double, val reps: String, val sensacao: String = "")
+/** Uma série feita: carga e repetições. */
+data class Serie(val kg: Double, val reps: Int)
+
+/** kg = carga da série mais pesada; reps = reps de cada série em texto; series = detalhe por série. */
+data class Registro(
+    val data: String,
+    val kg: Double,
+    val reps: String,
+    val sensacao: String = "",
+    val series: List<Serie> = emptyList(),
+)
 
 val SENSACOES = listOf("facil" to "Fácil", "ok" to "Médio", "pesado" to "Pesado")
 
@@ -162,12 +172,14 @@ fun repsFeitas(s: String): List<Int> = Regex("\\d+").findAll(s).mapNotNull { it.
 private val INFERIORES = setOf("Quadríceps", "Posterior", "Glúteos", "Panturrilha")
 
 /** Menor salto de peso do equipamento. */
-fun Exercicio.passo(): Double = when (tipo) {
+fun passoCarga(tipo: TipoCarga, grupo: String, kg: Double): Double = when (tipo) {
     TipoCarga.POR_LADO -> 2.5
     TipoCarga.CADA_HALTER -> if (kg < 10) 1.0 else 2.0
     TipoCarga.TOTAL -> if (grupo in INFERIORES) 5.0 else 2.5
-    TipoCarga.CORPO -> 0.0
+    TipoCarga.CORPO -> 2.5
 }
+
+fun Exercicio.passo(): Double = passoCarga(tipo, grupo, kg)
 
 /** Reps em reserva estimadas pela sensação. */
 private fun rir(sensacao: String) = when (sensacao) {
@@ -180,7 +192,11 @@ fun Exercicio.meta(): Meta {
     val (min, max) = faixaReps(series) ?: (8 to 12)
     val ultimo = historico.lastOrNull()
     val sens = ultimo?.sensacao.orEmpty()
-    val digitadas = repsFeitas(ultimo?.reps.orEmpty())
+    val series = ultimo?.series.orEmpty().filter { it.reps > 0 }
+    // Com carga por série, a referência é a série mais pesada (a "série de trabalho")
+    val kgTopo = series.maxOfOrNull { it.kg } ?: kg
+    val digitadas = if (series.isNotEmpty()) series.filter { it.kg == kgTopo }.map { it.reps }
+    else repsFeitas(ultimo?.reps.orEmpty())
     val bateuTopo = digitadas.isNotEmpty() && digitadas.all { it >= max }
     val abaixo = digitadas.isNotEmpty() && digitadas.any { it < min }
     val semInfo = sens.isBlank() && digitadas.isEmpty()
@@ -189,6 +205,7 @@ fun Exercicio.meta(): Meta {
         return if (bateuTopo || sens == "facil") Meta(0.0, "Foi fácil: segure uma anilha de 5 kg", true)
         else Meta(0.0, "Peso corporal, buscar $max reps", false)
     }
+    val kg = if (kgTopo > 0) kgTopo else this.kg
     if (kg <= 0.0) return Meta(0.0, "Defina a carga neste treino", false)
 
     // Sem reps digitadas, estima pelas sensações: fácil = topo, médio = meio, pesado = mínimo
@@ -197,7 +214,11 @@ fun Exercicio.meta(): Meta {
         "pesado" -> min.toDouble()
         else -> (min + max) / 2.0
     }
-    val e1rm = kg * (1 + (reps + rir(sens)) / 30.0)
+    // Força estimada: a melhor entre as séries (cada uma pelo Epley com reps em reserva)
+    val e1rm = maxOf(
+        kg * (1 + (reps + rir(sens)) / 30.0),
+        series.maxOfOrNull { it.kg * (1 + (it.reps + rir(sens)) / 30.0) } ?: 0.0,
+    )
     val alvo = (e1rm / (1 + (min + 2.0) / 30.0)).coerceIn(kg * 0.9, kg * 1.1)
     val p = passo()
     val diff = alvo - kg
@@ -233,7 +254,8 @@ fun AppData.textoExportacao(): String = buildString {
             else append("sem carga")
             if (u != null) {
                 append(" · último ").append(fmtData(u.data))
-                if (u.reps.isNotBlank()) append(", reps ").append(u.reps)
+                if (u.series.isNotEmpty()) append(", séries ").append(u.series.joinToString(" | ") { "${fmtKg(it.kg)}x${it.reps}" })
+                else if (u.reps.isNotBlank()) append(", reps ").append(u.reps)
                 SENSACOES.toMap()[u.sensacao]?.let { append(", ").append(it.lowercase()) }
             }
             val m = e.meta()
