@@ -204,7 +204,7 @@ private fun ItemRow(
             IconButton(onClick = onDelete) {
                 Icon(Icons.Filled.Close, contentDescription = "Remover", tint = MaterialTheme.colorScheme.error)
             }
-        } else {
+        } else if (trocasPara(item.refeicao, item.nome).isNotEmpty()) {
             TextButton(onClick = onTrocar) { Text("Trocar") }
         }
     }
@@ -213,15 +213,13 @@ private fun ItemRow(
 @Composable
 private fun TrocaDialog(item: ItemDieta, onDismiss: () -> Unit, onEscolher: (String) -> Unit) {
     val opcoes = trocasPara(item.refeicao, item.nome)
-    var outro by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Trocar ${item.nome}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    if (opcoes.isNotEmpty()) "Equivalentes do seu plano. Escolha o que você comeu no lugar:"
-                    else "Este item não tem troca no plano da Yasmin. Escreva o que você comeu no lugar:",
+                    "Substituições do seu plano alimentar. Escolha o que você comeu no lugar:",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -234,14 +232,7 @@ private fun TrocaDialog(item: ItemDieta, onDismiss: () -> Unit, onEscolher: (Str
                         Text(op, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
-                OutlinedTextField(
-                    value = outro, onValueChange = { outro = it },
-                    label = { Text("Outro alimento") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                )
-                TextButton(enabled = outro.isNotBlank(), onClick = { onEscolher(outro.trim()) }) {
-                    Text("Usar este")
-                }
+
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },

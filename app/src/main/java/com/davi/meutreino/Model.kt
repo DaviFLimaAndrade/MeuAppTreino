@@ -298,26 +298,33 @@ private val TROCA_ARROZ = listOf(
     "Batata inglesa assada (430 g)",
     "Batata-doce cozida (360 g)",
     "Batata-doce assada (270 g)",
-    "Abóbora japonesa cozida (750 g)",
+    "Abóbora cabotiá (japonesa) cozida (750 g)",
     "Mandioca cozida (300 g)",
     "Mandioca assada (210 g)",
 )
 
-/** Opções de troca equivalentes para um item, conforme a refeição (busca por palavra-chave). */
+/**
+ * Trocas equivalentes SOMENTE do plano alimentar da Yasmin (06/11/2026).
+ * Café: pão francês e banana. Almoço: frango, arroz e feijão. Jantar: frango (inclui ovos) e arroz (inclui pães).
+ * Itens sem substituição no plano não têm troca.
+ */
 fun trocasPara(refeicao: String, nome: String): List<String> {
     val n = nome.lowercase()
     val r = refeicao.lowercase()
     val cafe = r.startsWith("08") || "café" in r
+    val almoco = r.startsWith("12") || "almoço" in r
     val jantar = r.startsWith("21") || "jantar" in r
     return when {
-        "pão franc" in n && !jantar -> listOf("Pão de forma (2 fatias, 50 g)", "Aveia (40 g)", "Tapioca (60 g)")
-        "banana" in n && cafe -> listOf("Mamão (250 g)", "Abacaxi (200 g)", "Melancia (380 g)")
-        "frango" in n -> if (jantar) TROCA_FRANGO + "3 ovos (148 g)" else TROCA_FRANGO
-        "arroz" in n -> if (jantar) TROCA_ARROZ + listOf(
-            "Pão francês (2 unid., 100 g)", "Rap10 (3 unid., 120 g)",
-            "Pão de forma (6 fatias, 150 g)", "Pão de hambúrguer (2 unid., 140 g)",
-        ) else TROCA_ARROZ
-        "feij" in n -> listOf("Lentilha cozida (135 g)", "Grão-de-bico cozido (120 g)")
+        cafe && "pão franc" in n -> listOf("Pão de forma (2 fatias, 50 g)", "Aveia (40 g)", "Tapioca (60 g)")
+        cafe && "banana" in n -> listOf("Mamão (250 g)", "Abacaxi (200 g)", "Melancia (380 g)")
+        almoco && "frango" in n -> TROCA_FRANGO
+        jantar && "frango" in n -> TROCA_FRANGO + "Ovo de galinha (3 unid., 148,5 g)"
+        almoco && "arroz" in n -> TROCA_ARROZ
+        jantar && "arroz" in n -> TROCA_ARROZ + listOf(
+            "Pão francês (2 unid., 100 g)", "Rap10 original (3 unid., 120 g)",
+            "Pão de forma (6 fatias, 150 g)", "Pão para hambúrguer (2 unid., 140 g)",
+        )
+        almoco && "feij" in n -> listOf("Lentilha cozida (135 g)", "Grão de bico cozido (120 g)")
         else -> emptyList()
     }
 }
