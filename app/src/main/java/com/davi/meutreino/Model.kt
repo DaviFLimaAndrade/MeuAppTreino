@@ -75,6 +75,8 @@ data class AppData(
     val sessao: Sessao? = null,
     /** Conquistas já comemoradas hoje, para não repetir a festa ao desmarcar e marcar. */
     val comemorados: Set<String> = emptySet(),
+    /** Boneco da aba Corpo: feminino ou masculino. */
+    val bonecoMulher: Boolean = false,
 )
 
 // ---------- Constantes ----------

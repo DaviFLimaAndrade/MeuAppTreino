@@ -210,6 +210,13 @@ class RotinaTest {
         assertFalse(fim(0).confete)
     }
 
+    @Test fun fotosDoPrograma() {
+        val sem = base.treinos.flatMap { it.exercicios }.map { it.nome }.distinct().filter { fotoDe(it) == null }
+        assertEquals(listOf("Cadeira flexora"), sem)
+        assertNull(fotoDe("Supino inclinado com barra"))
+        assertEquals(fotoDe("Tríceps testa"), fotoDe("triceps TESTA "))
+    }
+
     @Test fun cargaEditadaViraMeta() {
         val ex = base.treinos[1].exercicios[0]
         assertEquals(12.5, ex.copy(kg = 12.5).meta().kg, 0.0)

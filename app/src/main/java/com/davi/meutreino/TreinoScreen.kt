@@ -2,7 +2,13 @@
 
 package com.davi.meutreino
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import android.content.Intent
@@ -228,10 +234,22 @@ private fun AndamentoCard(nome: String, inicio: Long, feitos: Int, total: Int, o
 private fun ExercicioCard(ex: Exercicio, feito: Registro?, onClick: () -> Unit) {
     val meta = ex.meta()
     val corpo = ex.tipo == TipoCarga.CORPO
+    val foto = remember(ex.nome) { fotoDe(ex.nome) }
+    var vendoFoto by remember { mutableStateOf(false) }
+    if (vendoFoto && foto != null) FotoDialog(ex.nome, foto) { vendoFoto = false }
     val fraco = MaterialTheme.colorScheme.onSurfaceVariant
     val forte = MaterialTheme.colorScheme.primary
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(if (foto == null) 16.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (foto != null) {
+                Image(
+                    painterResource(foto.fim),
+                    contentDescription = "Ver execução de ${ex.nome}",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(68.dp).clip(RoundedCornerShape(12.dp)).clickable { vendoFoto = true },
+                )
+                Spacer(Modifier.width(12.dp))
+            }
             Column(Modifier.weight(1f)) {
                 Text(ex.nome, style = MaterialTheme.typography.titleMedium)
                 Text(
