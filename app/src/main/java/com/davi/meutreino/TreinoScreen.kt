@@ -77,11 +77,10 @@ fun TreinoScreen(store: Store, padding: PaddingValues) {
     var editando by remember { mutableStateOf<Exercicio?>(null) }
     var criando by remember { mutableStateOf(false) }
     var confirmarFim by remember { mutableStateOf(false) }
-    var resumo by remember { mutableStateOf<String?>(null) }
 
     val faltam = treino.exercicios.filter { data.registroDaSessao(it) == null }
     fun finalizar() {
-        resumo = data.resumoDoTreino(treino, System.currentTimeMillis())
+        // O resumo aparece na comemoração (FestaCamada)
         store.update { it.finalizarTreino() }
         sel = idx
         confirmarFim = false
@@ -166,14 +165,6 @@ fun TreinoScreen(store: Store, padding: PaddingValues) {
             text = { Text(faltam.joinToString("\n") { "• ${it.nome}" } + "\n\nSe pular, a carga deles continua a mesma na próxima vez.") },
             confirmButton = { TextButton(onClick = { confirmarFim = false }) { Text("Voltar ao treino") } },
             dismissButton = { TextButton(onClick = ::finalizar) { Text("Pular e finalizar") } },
-        )
-    }
-    resumo?.let { r ->
-        AlertDialog(
-            onDismissRequest = { resumo = null },
-            title = { Text("Treino finalizado") },
-            text = { Text(r) },
-            confirmButton = { TextButton(onClick = { resumo = null }) { Text("Fechar") } },
         )
     }
 }

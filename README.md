@@ -9,6 +9,8 @@ App Android (Kotlin + Jetpack Compose) para registrar treino e dieta.
 - **Corpo**: boneco 3D que gira com o dedo, com cada músculo colorido pela carga média, e a lista de médias e máximos.
 - **Dieta**: plano alimentar com caixas para marcar o que já comeu e contador de água (meta de 3 L). Tudo é desmarcado sozinho quando vira o dia. Use "Editar lista" para remover itens e o botão + para adicionar.
 
+Ao finalizar um treino, completar o dia, a dieta, a água ou um bloco da rotina, e ao chegar a 3, 7, 14, 21, 30... dias seguidos, o app comemora com confete e um mascote. Cada conquista comemora uma vez por dia, e quem desliga as animações do Android vê só o aviso.
+
 Os dados ficam salvos só no celular.
 
 ## Como instalar

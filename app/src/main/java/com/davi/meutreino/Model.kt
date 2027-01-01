@@ -73,6 +73,8 @@ data class AppData(
     val rotina: Rotina = rotinaPadrao(),
     /** Treino em andamento, ou null. */
     val sessao: Sessao? = null,
+    /** Conquistas já comemoradas hoje, para não repetir a festa ao desmarcar e marcar. */
+    val comemorados: Set<String> = emptySet(),
 )
 
 // ---------- Constantes ----------
@@ -299,6 +301,7 @@ fun AppData.novoDia(data: String): AppData {
         aguaMl = 0,
         dietaData = data,
         dietaHist = hist,
+        comemorados = emptySet(),
         sessao = sessaoAindaVale(System.currentTimeMillis()),
         // O treino do dia que fecha conta mesmo sem ter tocado em "Finalizar"
         rotina = copy(sessao = null).fecharRotina(runCatching { LocalDate.parse(dietaData) }.getOrDefault(LocalDate.now())),

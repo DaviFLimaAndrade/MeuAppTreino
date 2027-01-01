@@ -7,6 +7,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
@@ -69,31 +71,34 @@ enum class Aba(val titulo: String) { HOJE("Hoje"), TREINO("Treino"), CORPO("Corp
 fun App(store: Store) {
     var aba by rememberSaveable { mutableStateOf(Aba.HOJE) }
     BackHandler(enabled = aba != Aba.HOJE) { aba = Aba.HOJE }
-    Scaffold(
-        topBar = {
-            Surface {
-                TabRow(selectedTabIndex = aba.ordinal, modifier = Modifier.statusBarsPadding()) {
-                    Aba.entries.forEach { a ->
-                        // Conteúdo próprio: o texto padrão da Tab tem margem demais
-                        Tab(selected = aba == a, onClick = { aba = a }) {
-                            Text(
-                                a.titulo,
-                                modifier = Modifier.padding(vertical = 14.dp),
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                Surface {
+                    TabRow(selectedTabIndex = aba.ordinal, modifier = Modifier.statusBarsPadding()) {
+                        Aba.entries.forEach { a ->
+                            // Conteúdo próprio: o texto padrão da Tab tem margem demais
+                            Tab(selected = aba == a, onClick = { aba = a }) {
+                                Text(
+                                    a.titulo,
+                                    modifier = Modifier.padding(vertical = 14.dp),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
                     }
                 }
             }
+        ) { padding ->
+            when (aba) {
+                Aba.HOJE -> HojeScreen(store, padding) { aba = it }
+                Aba.TREINO -> TreinoScreen(store, padding)
+                Aba.CORPO -> CorpoScreen(store, padding)
+                Aba.DIETA -> DietaScreen(store, padding)
+            }
         }
-    ) { padding ->
-        when (aba) {
-            Aba.HOJE -> HojeScreen(store, padding) { aba = it }
-            Aba.TREINO -> TreinoScreen(store, padding)
-            Aba.CORPO -> CorpoScreen(store, padding)
-            Aba.DIETA -> DietaScreen(store, padding)
-        }
+        FestaCamada(store)
     }
 }

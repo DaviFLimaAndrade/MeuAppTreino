@@ -164,6 +164,52 @@ class RotinaTest {
         assertFalse(base.iniciarTreino(0, agora).finalizarTreino().treinoFeitoEm(hojeD))
     }
 
+    @Test fun festas() {
+        val hojeD = LocalDate.now()
+        val store = Store(app).apply { update { base }; while (festas.isNotEmpty()) fecharFesta() }
+        fun pega() = store.festas.map { it.titulo }.also { while (store.festas.isNotEmpty()) store.fecharFesta() }
+        val b = base.rotina.blocos[1] // um item só
+        store.update { it.marcarBloco(b.id, true, hojeD) }
+        assertEquals(listOf("Depois do almoço: completo!"), pega())
+        // Desmarcar e marcar de novo não repete
+        store.update { it.marcarBloco(b.id, false, hojeD) }
+        store.update { it.marcarBloco(b.id, true, hojeD) }
+        assertEquals(emptyList<String>(), pega())
+        store.update { it.copy(aguaMl = 2750) }; assertEquals(emptyList<String>(), pega())
+        store.update { it.copy(aguaMl = 3000) }; assertEquals(listOf("Meta de água batida!"), pega())
+        // Fecha o dia todo: só a festa grande
+        store.update { d -> d.comRotina { it.copy(treinoFeito = true) } }
+        REFEICOES.forEach { r -> store.update { it.marcarRefeicao(r, true) } }
+        val outros = base.rotina.blocos.filter { it.id != b.id }
+        outros.dropLast(1).forEach { o -> store.update { it.marcarBloco(o.id, true, hojeD) } }
+        pega()
+        store.update { it.marcarBloco(outros.last().id, true, hojeD) }
+        assertEquals(listOf("Dia 100%!"), pega())
+        // Salva o que já comemorou e limpa na virada do dia
+        assertTrue("dia" in Store.fromJson(JSONObject(Store.toJson(store.data).toString())).comemorados)
+        assertEquals(emptySet<String>(), store.data.novoDia(hojeD.plusDays(1).toString()).comemorados)
+        // Terceiro dia seguido
+        val hist = listOf(1L, 2L).map { DiaRotina(hojeD.minusDays(it).toString(), 10, 10) }
+        val quase = store.data.copy(comemorados = emptySet()).comRotina { it.copy(historico = hist) }.marcarBloco(outros[0].id, false, hojeD).let { d ->
+            REFEICOES.fold(d) { x, r -> x.marcarRefeicao(r, false) }
+        }
+        val depois = REFEICOES.fold(quase.marcarBloco(outros[0].id, true, hojeD)) { x, r -> x.marcarRefeicao(r, true) }
+        assertEquals(setOf("Dia 100%!", "3 dias seguidos!"), festasDe(quase, depois, hojeD, 0).map { it.titulo }.toSet())
+    }
+
+    @Test fun festaDoTreino() {
+        val agora = System.currentTimeMillis()
+        fun fim(n: Int): Festa {
+            var d = base.iniciarTreino(0, agora)
+            d.treinos[0].exercicios.take(n).forEach { e -> d = d.salvarExercicio(d.treinos[0].id, e.copy(historico = e.historico + Registro(hoje(), e.kg, "8", "ok"))) }
+            return festasDe(d, d.finalizarTreino(), LocalDate.now(), agora).first()
+        }
+        assertEquals("Treino completo!", fim(8).titulo)
+        assertEquals("Treino feito!", fim(3).titulo)
+        assertEquals("Treino encerrado", fim(0).titulo)
+        assertFalse(fim(0).confete)
+    }
+
     @Test fun cargaEditadaViraMeta() {
         val ex = base.treinos[1].exercicios[0]
         assertEquals(12.5, ex.copy(kg = 12.5).meta().kg, 0.0)
