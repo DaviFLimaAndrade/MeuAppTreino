@@ -240,8 +240,11 @@ private fun DrawScope.mascote(m: Mascote, t: Float) {
             // braços para cima, acenando, e perninhas
             fun membro(x1: Float, y1: Float, x2: Float, y2: Float) =
                 drawLine(TINTA, Offset(x1 * u, y1 * u), Offset(x2 * u, y2 * u), 4f * u, StrokeCap.Round)
-            rotate(-balanco, Offset(24f * u, 56f * u)) { membro(24f, 56f, 9f, 36f) }
-            rotate(balanco, Offset(76f * u, 56f * u)) { membro(76f, 56f, 91f, 36f) }
+            // na estrela, as pontas já são os braços
+            if (m != Mascote.ESTRELA) {
+                rotate(-balanco, Offset(24f * u, 56f * u)) { membro(24f, 56f, 9f, 36f) }
+                rotate(balanco, Offset(76f * u, 56f * u)) { membro(76f, 56f, 91f, 36f) }
+            }
             membro(41f, 78f, 39f, 93f)
             membro(59f, 78f, 61f, 93f)
             corpo(m, cor, u)
