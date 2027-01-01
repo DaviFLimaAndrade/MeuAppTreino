@@ -54,10 +54,10 @@ fun CorpoScreen(store: Store, padding: PaddingValues) {
     val stats = remember(data) { calcularStats(data) }
     val maxMedia = stats.maxOfOrNull { it.media } ?: 1.0
 
-    // Sem dados fica na cor de pele do manequim; com dados, do tom claro ao forte do tema
+    // Cores fixas: as do tema perdem o contraste no modo escuro. Sem dados, fica na cor do manequim
     val neutro = Color(0xFFB8BCC9)
-    val alto = MaterialTheme.colorScheme.primary
-    val baixo = lerp(Color(0xFFDDE3F5), alto, 0.22f)
+    val alto = Color(0xFF2450C8)
+    val baixo = Color(0xFFA9BDF2)
     val cores: Map<String, Color> = stats.associate { s ->
         val t = (s.media / maxMedia).toFloat().coerceIn(0f, 1f)
         s.grupo to lerp(baixo, alto, t)
@@ -91,57 +91,57 @@ fun CorpoScreen(store: Store, padding: PaddingValues) {
             OutlinedButton(onClick = { boneco?.virarPara(0f) }) { Text("Frente") }
             OutlinedButton(onClick = { boneco?.virarPara(180f) }) { Text("Costas") }
         }
-    Column(
-        Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            "Quanto mais forte a cor, mais carga média você move ali.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("menos", style = MaterialTheme.typography.labelSmall)
-            Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier.weight(1f).height(10.dp)
-                    .background(Brush.horizontalGradient(listOf(baixo, alto)), RoundedCornerShape(5.dp))
+        Column(
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                "Quanto mais forte a cor, mais carga média você move ali.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.width(8.dp))
-            Text("mais", style = MaterialTheme.typography.labelSmall)
-        }
 
-        if (stats.isEmpty()) {
-            Text("Registre cargas na aba Treino para ver seu corpo aqui.")
-        }
-        stats.forEach { s ->
-            Card(Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(14.dp).background(cores[s.grupo] ?: neutro, CircleShape))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(s.grupo, style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("menos", style = MaterialTheme.typography.labelSmall)
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier.weight(1f).height(10.dp)
+                        .background(Brush.horizontalGradient(listOf(baixo, alto)), RoundedCornerShape(5.dp))
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("mais", style = MaterialTheme.typography.labelSmall)
+            }
+
+            if (stats.isEmpty()) {
+                Text("Registre cargas na aba Treino para ver seu corpo aqui.")
+            }
+            stats.forEach { s ->
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(14.dp).background(cores[s.grupo] ?: neutro, CircleShape))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(s.grupo, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "${s.n} exercício${if (s.n > 1) "s" else ""} · máx. ${fmtKg(s.max)} kg",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         Text(
-                            "${s.n} exercício${if (s.n > 1) "s" else ""} · máx. ${fmtKg(s.max)} kg",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            "${fmtKg(Math.round(s.media * 10) / 10.0)} kg",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
                         )
                     }
-                    Text(
-                        "${fmtKg(Math.round(s.media * 10) / 10.0)} kg",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
                 }
             }
+            Text(
+                "Carga total aproximada: o que é \"por lado\" ou \"cada halter\" conta em dobro. " +
+                    "O peso da barra não entra. Exercícios com peso corporal (abdômen) ficam de fora.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        Text(
-            "Carga total aproximada: o que é \"por lado\" ou \"cada halter\" conta em dobro. " +
-                "O peso da barra não entra. Exercícios com peso corporal (abdômen) ficam de fora.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
     }
 }
