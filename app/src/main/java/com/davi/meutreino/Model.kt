@@ -237,7 +237,7 @@ fun Exercicio.meta(): Meta {
         novo > kg -> "Sobe: sobrou força no último"
         novo < kg -> "Baixa: ficou abaixo de $min reps"
         sens == "pesado" -> "Mesma carga: o último foi pesado"
-        semInfo -> "Mesma carga até você registrar um treino"
+        semInfo -> "Mesma carga por enquanto"
         else -> "Mesma carga, buscar $max reps"
     }
     return Meta(novo, motivo, novo > kg)
