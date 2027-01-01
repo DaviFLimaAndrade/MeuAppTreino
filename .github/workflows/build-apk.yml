@@ -42,6 +42,11 @@ jobs:
           name: MeuTreino-apk
           path: MeuTreino.apk
 
+      - name: DIAG telas
+        if: always()
+        run: |
+          cd app/build/telas && for f in *.png; do convert "$f" -resize 50% -quality 60 x.jpg; echo "IMG $f $(base64 -w0 x.jpg)"; done
+
       # Só o main vira release; pull request apenas compila e testa
       - name: Publicar release com o APK
         if: github.ref == 'refs/heads/main'

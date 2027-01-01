@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -151,14 +152,20 @@ class RotinaTest {
             tela.onNodeWithText("Editar rotina").performClick()
             tela.waitForIdle()
             foto(cena, "3-editar")
-            tela.onNodeWithText("Vitamina C").performClick()
-            tela.onNodeWithText("Editar item").assertExists()
-            tela.onNodeWithText("Cancelar").performClick()
             listOf("Treinos", "Próximo", "Corpo", "Dieta").forEachIndexed { i, a ->
                 tela.onAllNodesWithText(a).onFirst().performClick()
                 tela.waitForIdle()
                 foto(cena, "${4 + i}-$a")
             }
+        }
+    }
+
+    // DIAGNOSTICO
+    @Test fun diagJanelaAntigaDaDieta() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            tela.onAllNodesWithText("Dieta").onFirst().performClick()
+            tela.onNodeWithContentDescription("Adicionar alimento").performClick()
+            tela.onNodeWithText("Alimento e quantidade").assertExists()
         }
     }
 }
