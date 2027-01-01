@@ -16,10 +16,10 @@ import javax.microedition.khronos.opengles.GL10
 import kotlin.math.atan
 import kotlin.math.max
 
-/** Ordem dos grupos no arquivo corpo.bin (0 = pele, 11 = short). */
+/** Ordem dos grupos nos arquivos corpo*.bin (0 = pele, 11 = roupa, 12 = cabelo). */
 val GRUPOS_3D = listOf(
     "", "Peito", "Costas", "Ombros", "Bíceps", "Tríceps",
-    "Quadríceps", "Posterior", "Glúteos", "Panturrilha", "Abdômen", "",
+    "Quadríceps", "Posterior", "Glúteos", "Panturrilha", "Abdômen", "", "",
 )
 
 /** Boneco 3D: arraste para os lados para girar. Só redesenha quando algo muda. */
@@ -37,11 +37,18 @@ class Corpo3DView(context: Context) : GLSurfaceView(context) {
         contentDescription = "Corpo em 3D com os músculos coloridos pela carga. Arraste para girar."
     }
 
-    /** cores: 12 cores RGB em sequência, na ordem de [GRUPOS_3D]; fundo: RGB. */
+    /** cores: 13 cores RGB em sequência, na ordem de [GRUPOS_3D]; fundo: RGB. */
     fun pintar(cores: FloatArray, fundo: FloatArray) {
         if (cores.contentEquals(desenho.cores) && fundo.contentEquals(desenho.fundo)) return
         desenho.cores = cores
         desenho.fundo = fundo
+        requestRender()
+    }
+
+    /** Troca o modelo (R.raw.corpo ou R.raw.corpo_mulher). */
+    fun mostrar(arquivo: Int) {
+        if (desenho.arquivo == arquivo) return
+        desenho.arquivo = arquivo
         requestRender()
     }
 
@@ -101,9 +108,13 @@ private class ConfigSuave : GLSurfaceView.EGLConfigChooser {
 
 private class CorpoRenderer(private val context: Context) : GLSurfaceView.Renderer {
     @Volatile var angulo = 0f
-    @Volatile var cores = FloatArray(36) { 0.7f }
+    @Volatile var cores = FloatArray(GRUPOS_3D.size * 3) { 0.7f }
     @Volatile var fundo = floatArrayOf(1f, 1f, 1f)
 
+    @Volatile var arquivo = R.raw.corpo
+
+    private var carregado = 0
+    private val buffers = IntArray(2)
     private var programa = 0
     private var vao = 0
     private var indices = 0
@@ -125,8 +136,20 @@ private class CorpoRenderer(private val context: Context) : GLSurfaceView.Render
         GLES30.glGetProgramiv(programa, GLES30.GL_LINK_STATUS, ok, 0)
         check(ok[0] != 0) { "Shader: " + GLES30.glGetProgramInfoLog(programa) }
 
-        // corpo.bin: nº de vértices, nº de índices, vértices (12 bytes) e índices (int)
-        val bytes = context.resources.openRawResource(R.raw.corpo).use { it.readBytes() }
+        // Contexto novo: o que havia na placa de vídeo se perdeu
+        carregado = 0
+        vao = 0
+        GLES30.glEnable(GLES30.GL_DEPTH_TEST)
+    }
+
+    /** Manda o modelo escolhido para a placa de vídeo, no lugar do anterior. */
+    private fun carregar(recurso: Int) {
+        if (vao != 0) {
+            GLES30.glDeleteVertexArrays(1, intArrayOf(vao), 0)
+            GLES30.glDeleteBuffers(2, buffers, 0)
+        }
+        // Formato: nº de vértices, nº de índices, vértices (12 bytes) e índices (int)
+        val bytes = context.resources.openRawResource(recurso).use { it.readBytes() }
         val dados = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes)
         val cabecalho = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
         val tamVertices = cabecalho.getInt(0) * PASSO
@@ -136,7 +159,6 @@ private class CorpoRenderer(private val context: Context) : GLSurfaceView.Render
         GLES30.glGenVertexArrays(1, ids, 0)
         vao = ids[0]
         GLES30.glBindVertexArray(vao)
-        val buffers = IntArray(2)
         GLES30.glGenBuffers(2, buffers, 0)
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, buffers[0])
         dados.position(8)
@@ -150,7 +172,7 @@ private class CorpoRenderer(private val context: Context) : GLSurfaceView.Render
         GLES30.glVertexAttribPointer(3, 1, GLES30.GL_UNSIGNED_BYTE, true, PASSO, 10)
         for (i in 0..3) GLES30.glEnableVertexAttribArray(i)
         GLES30.glBindVertexArray(0)
-        GLES30.glEnable(GLES30.GL_DEPTH_TEST)
+        carregado = recurso
     }
 
     override fun onSurfaceChanged(gl: GL10?, largura: Int, altura: Int) {
@@ -164,6 +186,8 @@ private class CorpoRenderer(private val context: Context) : GLSurfaceView.Render
     }
 
     override fun onDrawFrame(gl: GL10?) {
+        val pedido = arquivo
+        if (carregado != pedido) carregar(pedido)
         val f = fundo
         GLES30.glClearColor(f[0], f[1], f[2], 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
@@ -173,7 +197,7 @@ private class CorpoRenderer(private val context: Context) : GLSurfaceView.Render
         GLES30.glUseProgram(programa)
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(programa, "mvp"), 1, false, mvp, 0)
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(programa, "modelo"), 1, false, modelo, 0)
-        GLES30.glUniform3fv(GLES30.glGetUniformLocation(programa, "cores"), 12, cores, 0)
+        GLES30.glUniform3fv(GLES30.glGetUniformLocation(programa, "cores"), GRUPOS_3D.size, cores, 0)
         GLES30.glBindVertexArray(vao)
         GLES30.glDrawElements(GLES30.GL_TRIANGLES, indices, GLES30.GL_UNSIGNED_INT, 0)
         GLES30.glBindVertexArray(0)
@@ -189,7 +213,7 @@ private class CorpoRenderer(private val context: Context) : GLSurfaceView.Render
             layout(location=1) in vec3 normal;
             layout(location=2) in uint grupo;
             layout(location=3) in float sombra;
-            uniform mat4 mvp; uniform mat4 modelo; uniform vec3 cores[12];
+            uniform mat4 mvp; uniform mat4 modelo; uniform vec3 cores[13];
             out vec3 n; out vec3 cor;
             void main() {
                 n = mat3(modelo) * normal;
@@ -211,8 +235,8 @@ private class CorpoRenderer(private val context: Context) : GLSurfaceView.Render
 }
 
 /** Índice do grupo em [GRUPOS_3D] -> cor RGB, para mandar ao shader. */
-fun coresDoCorpo(pele: Int, short: Int, grupo: (String) -> Int): FloatArray {
-    val cores = GRUPOS_3D.mapIndexed { i, g -> if (i == 0) pele else if (i == GRUPOS_3D.lastIndex) short else grupo(g) }
+fun coresDoCorpo(pele: Int, roupa: Int, cabelo: Int, grupo: (String) -> Int): FloatArray {
+    val cores = GRUPOS_3D.mapIndexed { i, g -> when (i) { 0 -> pele; 11 -> roupa; 12 -> cabelo; else -> grupo(g) } }
     return cores.flatMap { rgb(it).toList() }.toFloatArray()
 }
 

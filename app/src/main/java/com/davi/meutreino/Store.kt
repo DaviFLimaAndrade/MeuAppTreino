@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
 
 /** Guarda tudo no próprio celular (SharedPreferences, em JSON). */
 class Store(context: Context) {
@@ -16,17 +17,30 @@ class Store(context: Context) {
     var data: AppData by mutableStateOf(carregar())
         private set
 
+    /** Comemorações esperando para aparecer na tela. */
+    var festas: List<Festa> by mutableStateOf(emptyList())
+        private set
+
+    fun fecharFesta() { festas = festas.drop(1) }
+
     fun update(f: (AppData) -> AppData) {
-        val antes = data.lembretes()
-        data = f(data)
+        val antes = data
+        var novo = f(antes)
+        val novas = festasDe(antes, novo, LocalDate.now(), System.currentTimeMillis())
+        novo = novo.copy(comemorados = novo.comemorados + novas.filter { it.confete }.map { it.chave })
+        data = novo
         salvar()
-        if (data.lembretes() != antes) Lembretes.agendar(app, data)
+        festas = festas + novas
+        if (novo.lembretes() != antes.lembretes()) Lembretes.agendar(app, data)
     }
 
     /** Zera a dieta, a água e a rotina quando vira o dia. */
     fun checkNewDay() {
         val d = hoje()
-        if (data.dietaData != d) update { it.novoDia(d) }
+        if (data.dietaData != d) {
+            festas = emptyList()
+            update { it.novoDia(d) }
+        }
     }
 
     private fun carregar(): AppData {
@@ -60,6 +74,8 @@ class Store(context: Context) {
             .put("programaVersao", d.programaVersao)
             .put("rotina", rotinaJson(d.rotina))
             .put("sessao", d.sessao?.let { JSONObject().put("treino", it.treinoId).put("inicio", it.inicio) })
+            .put("bonecoMulher", d.bonecoMulher)
+            .put("comemorados", JSONArray(d.comemorados.toList()))
             .put("dietaHist", JSONArray().apply {
                 d.dietaHist.forEach { h ->
                     put(JSONObject().put("d", h.data).put("f", h.feitos).put("t", h.total).put("a", h.aguaMl))
@@ -150,6 +166,8 @@ class Store(context: Context) {
                     DiaDieta(h.optString("d"), h.optInt("f"), h.optInt("t"), h.optInt("a"))
                 },
                 rotina = o.optJSONObject("rotina")?.let { r -> runCatching { lerRotina(r) }.getOrNull() } ?: rotinaPadrao(),
+                bonecoMulher = o.optBoolean("bonecoMulher", false),
+                comemorados = (o.optJSONArray("comemorados") ?: JSONArray()).let { a -> (0 until a.length()).map { a.getString(it) }.toSet() },
                 sessao = o.optJSONObject("sessao")?.let { s -> Sessao(s.optString("treino"), s.optLong("inicio")) }
                     ?.takeIf { s -> treinos.any { it.id == s.treinoId } },
             )
