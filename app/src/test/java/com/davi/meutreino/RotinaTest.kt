@@ -139,6 +139,36 @@ class RotinaTest {
         assertEquals(1, nm.size())
     }
 
+    @Test fun sessaoDeTreino() {
+        val agora = System.currentTimeMillis()
+        val hojeD = LocalDate.now()
+        var d = base.iniciarTreino(1, agora) // Upper A
+        assertEquals(1, d.treinoDeHoje()) // o ciclo passa a contar por ele
+        assertEquals(d.sessao, Store.fromJson(JSONObject(Store.toJson(d).toString())).sessao)
+        val t = d.treinos[1]
+        val ex = t.exercicios[0] // supino reto, 10 kg por lado, 4x6–8
+        assertNull(d.registroDaSessao(ex))
+        d = d.salvarExercicio(t.id, ex.copy(historico = ex.historico + Registro(hoje(), 10.0, "8, 8, 8, 8", "facil", List(4) { Serie(10.0, 8) })))
+        assertNotNull(d.registroDaSessao(d.treinos[1].exercicios[0]))
+        assertFalse(d.treinoFeitoEm(hojeD)) // em andamento ainda não conta
+        assertNull(d.avisoPara("treino", hojeD))
+        val resumo = d.resumoDoTreino(d.treinos[1], agora + 65_000)
+        assertTrue(resumo, "01:05" in resumo && "1 de 8" in resumo && "Supino reto com barra: 10 →" in resumo)
+        // Virou a meia-noite: a sessão recente continua, a esquecida não
+        assertNotNull(d.novoDia(hojeD.plusDays(1).toString()).sessao)
+        assertNull(d.copy(sessao = d.sessao!!.copy(inicio = agora - 7 * 3_600_000L)).novoDia(hojeD.plusDays(1).toString()).sessao)
+        d = d.finalizarTreino()
+        assertNull(d.sessao)
+        assertTrue(d.treinoFeitoEm(hojeD))
+        // Finalizar sem registrar nada não conta como treino
+        assertFalse(base.iniciarTreino(0, agora).finalizarTreino().treinoFeitoEm(hojeD))
+    }
+
+    @Test fun cargaEditadaViraMeta() {
+        val ex = base.treinos[1].exercicios[0]
+        assertEquals(12.5, ex.copy(kg = 12.5).meta().kg, 0.0)
+    }
+
     @Test fun abreTodasAsTelas() {
         ActivityScenario.launch(MainActivity::class.java).use { cena ->
             tela.waitForIdle()
@@ -151,7 +181,17 @@ class RotinaTest {
             tela.onNodeWithText("Editar rotina").performClick()
             tela.waitForIdle()
             foto(cena, "3-editar")
-            listOf("Treinos", "Próximo", "Corpo", "Dieta").forEachIndexed { i, a ->
+            tela.onAllNodesWithText("Treino").onFirst().performClick()
+            tela.waitForIdle()
+            foto(cena, "8-treino-antes")
+            tela.onAllNodesWithText("Upper A").onFirst().performClick()
+            tela.onNodeWithText("Iniciar treino").performClick()
+            tela.waitForIdle()
+            tela.onNodeWithText("0 de 8 exercícios").assertExists()
+            foto(cena, "9-treino-iniciado")
+            val s = Store.get(app)
+            assertEquals("Upper A", s.data.treinoDaSessao()?.nome)
+            listOf("Treino", "Corpo", "Dieta").forEachIndexed { i, a ->
                 tela.onAllNodesWithText(a).onFirst().performClick()
                 tela.waitForIdle()
                 foto(cena, "${4 + i}-$a")

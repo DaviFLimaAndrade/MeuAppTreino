@@ -124,6 +124,8 @@ fun nomeRefeicao(r: String): String = r.substringAfter("· ")
 
 fun AppData.treinoFeitoEm(d: LocalDate): Boolean {
     val iso = d.toString()
+    // Com o treino em andamento, só conta quando finalizar
+    if (sessao != null) return false
     return rotina.treinoFeito || treinos.any { t -> t.exercicios.any { e -> e.historico.any { it.data == iso } } }
 }
 
@@ -211,7 +213,7 @@ fun AppData.avisoPara(chave: String, hoje: LocalDate): Aviso? {
             else Aviso(nomeRefeicao(alvo), dieta.filter { it.refeicao == alvo && !it.feito }.joinToString(" · ") { it.nome }, true)
         chave == "treino" -> {
             val t = treinos.getOrNull(treinoEm(hoje))
-            if (t == null || treinoFeitoEm(hoje)) null else Aviso("Treino: ${t.nome}", "Abra a aba Próximo para ver as metas de carga.", true)
+            if (t == null || sessao != null || treinoFeitoEm(hoje)) null else Aviso("Treino: ${t.nome}", "Abra a aba Treino e toque em Iniciar treino.", true)
         }
         chave == "corte" ->
             if (rotina.proximoCorte == hoje.plusDays(1).toString()) Aviso("Corte de cabelo amanhã", "Confirme o horário com o barbeiro.", false)

@@ -97,7 +97,7 @@ fun CorpoScreen(store: Store, padding: PaddingValues) {
         }
 
         if (stats.isEmpty()) {
-            Text("Registre cargas na aba Treinos para ver seu corpo aqui.")
+            Text("Registre cargas na aba Treino para ver seu corpo aqui.")
         }
         stats.forEach { s ->
             Card(Modifier.fillMaxWidth()) {

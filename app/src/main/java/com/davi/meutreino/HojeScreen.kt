@@ -119,11 +119,16 @@ fun HojeScreen(store: Store, padding: PaddingValues, irPara: (Aba) -> Unit) {
                     // Carga registrada hoje já conta; o botão só controla a marca manual
                     LinhaCard(
                         hora = m.hora, titulo = if (t == null) "Treino" else "Treino: ${t.nome}",
-                        detalhe = if (t == null) "Hoje é descanso" else "Ver metas de carga",
+                        detalhe = when {
+                            t == null -> "Hoje é descanso"
+                            data.sessao != null -> "Em andamento · toque para voltar"
+                            data.treinoFeitoEm(hoje) -> "Feito"
+                            else -> "Toque para iniciar"
+                        },
                         feito = data.treinoFeitoEm(hoje), editar = editar, horario = data.rotina.treino,
                         onHorario = { h -> store.update { it.comRotina { r -> r.copy(treino = h) } } },
                         onFeito = { store.update { it.comRotina { r -> r.copy(treinoFeito = !r.treinoFeito) } } },
-                        onAbrir = { irPara(Aba.PROXIMO) },
+                        onAbrir = { irPara(Aba.TREINO) },
                     )
                 }
             }

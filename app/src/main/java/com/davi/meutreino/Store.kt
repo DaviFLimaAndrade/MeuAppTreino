@@ -59,6 +59,7 @@ class Store(context: Context) {
             .put("cicloInicio", d.cicloInicio)
             .put("programaVersao", d.programaVersao)
             .put("rotina", rotinaJson(d.rotina))
+            .put("sessao", d.sessao?.let { JSONObject().put("treino", it.treinoId).put("inicio", it.inicio) })
             .put("dietaHist", JSONArray().apply {
                 d.dietaHist.forEach { h ->
                     put(JSONObject().put("d", h.data).put("f", h.feitos).put("t", h.total).put("a", h.aguaMl))
@@ -149,6 +150,8 @@ class Store(context: Context) {
                     DiaDieta(h.optString("d"), h.optInt("f"), h.optInt("t"), h.optInt("a"))
                 },
                 rotina = o.optJSONObject("rotina")?.let { r -> runCatching { lerRotina(r) }.getOrNull() } ?: rotinaPadrao(),
+                sessao = o.optJSONObject("sessao")?.let { s -> Sessao(s.optString("treino"), s.optLong("inicio")) }
+                    ?.takeIf { s -> treinos.any { it.id == s.treinoId } },
             )
         }
 

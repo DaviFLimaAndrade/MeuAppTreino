@@ -71,6 +71,8 @@ data class AppData(
     val dietaHist: List<DiaDieta> = emptyList(),
     /** Rotina do dia (aba Hoje): dentes, pele, cabelo, horários e lembretes. */
     val rotina: Rotina = rotinaPadrao(),
+    /** Treino em andamento, ou null. */
+    val sessao: Sessao? = null,
 )
 
 // ---------- Constantes ----------
@@ -122,17 +124,6 @@ fun AppData.treinoEm(d: LocalDate): Int {
     val dias = ChronoUnit.DAYS.between(inicio, d)
     val pos = Math.floorMod(dias, 8L).toInt()
     return CICLO[pos]
-}
-
-/** Próximo treino a partir de amanhã (para dias de descanso). */
-fun AppData.proximoTreino(): Int {
-    val inicio = runCatching { LocalDate.parse(cicloInicio) }.getOrDefault(LocalDate.now())
-    val dias = ChronoUnit.DAYS.between(inicio, LocalDate.now())
-    for (i in 1..8) {
-        val pos = Math.floorMod(dias + i, 8L).toInt()
-        if (CICLO[pos] >= 0) return CICLO[pos]
-    }
-    return 0
 }
 
 /** Próxima sessão: índice do treino e em quantos dias (0 = hoje). */
@@ -196,6 +187,8 @@ private fun rir(sensacao: String) = when (sensacao) {
 fun Exercicio.meta(): Meta {
     val (min, max) = faixaReps(series) ?: (8 to 12)
     val ultimo = historico.lastOrNull()
+    // Carga mudada à mão depois do último treino: vale a escolha do usuário
+    if (ultimo != null && tipo != TipoCarga.CORPO && kg > 0 && kg != ultimo.kg) return Meta(kg, "Carga que você definiu", false)
     val sens = ultimo?.sensacao.orEmpty()
     val series = ultimo?.series.orEmpty().filter { it.reps > 0 }
     // Com carga por série, a referência é a série mais pesada (a "série de trabalho")
@@ -240,7 +233,7 @@ fun Exercicio.meta(): Meta {
         novo > kg -> "Sobe: sobrou força no último"
         novo < kg -> "Baixa: ficou abaixo de $min reps"
         sens == "pesado" -> "Mesma carga: o último foi pesado"
-        semInfo -> "Mesma carga. Marque como foi para a meta ficar precisa"
+        semInfo -> "Mesma carga até você registrar um treino"
         else -> "Mesma carga, buscar $max reps"
     }
     return Meta(novo, motivo, novo > kg)
@@ -306,7 +299,9 @@ fun AppData.novoDia(data: String): AppData {
         aguaMl = 0,
         dietaData = data,
         dietaHist = hist,
-        rotina = fecharRotina(runCatching { LocalDate.parse(dietaData) }.getOrDefault(LocalDate.now())),
+        sessao = sessaoAindaVale(System.currentTimeMillis()),
+        // O treino do dia que fecha conta mesmo sem ter tocado em "Finalizar"
+        rotina = copy(sessao = null).fecharRotina(runCatching { LocalDate.parse(dietaData) }.getOrDefault(LocalDate.now())),
     )
 }
 

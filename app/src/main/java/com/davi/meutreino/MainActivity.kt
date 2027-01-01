@@ -63,7 +63,7 @@ fun AppTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = scheme, content = content)
 }
 
-enum class Aba(val titulo: String) { HOJE("Hoje"), TREINOS("Treinos"), PROXIMO("Próximo"), CORPO("Corpo"), DIETA("Dieta") }
+enum class Aba(val titulo: String) { HOJE("Hoje"), TREINO("Treino"), CORPO("Corpo"), DIETA("Dieta") }
 
 @Composable
 fun App(store: Store) {
@@ -74,7 +74,7 @@ fun App(store: Store) {
             Surface {
                 TabRow(selectedTabIndex = aba.ordinal, modifier = Modifier.statusBarsPadding()) {
                     Aba.entries.forEach { a ->
-                        // Conteúdo próprio: o texto padrão da Tab tem margem demais para 5 abas
+                        // Conteúdo próprio: o texto padrão da Tab tem margem demais
                         Tab(selected = aba == a, onClick = { aba = a }) {
                             Text(
                                 a.titulo,
@@ -91,8 +91,7 @@ fun App(store: Store) {
     ) { padding ->
         when (aba) {
             Aba.HOJE -> HojeScreen(store, padding) { aba = it }
-            Aba.TREINOS -> TreinosScreen(store, padding)
-            Aba.PROXIMO -> ProximoScreen(store, padding)
+            Aba.TREINO -> TreinoScreen(store, padding)
             Aba.CORPO -> CorpoScreen(store, padding)
             Aba.DIETA -> DietaScreen(store, padding)
         }

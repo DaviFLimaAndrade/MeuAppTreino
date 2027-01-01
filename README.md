@@ -5,7 +5,7 @@ App Android (Kotlin + Jetpack Compose) para registrar treino e dieta.
 ## Telas
 
 - **Hoje**: o dia em ordem de horário (dentes, pele, cabelo, refeições e treino) para marcar o que foi feito, com sequência e gráfico de constância. "Editar rotina" muda horários, itens, dias da semana e liga ou desliga cada lembrete. Mostra também a próxima lavagem (com a máscara da semana) e o próximo corte de cabelo.
-- **Treinos**: Lower A, Upper A, Lower B e Upper B, já com as cargas de novembro. Toque num exercício para registrar a carga e as reps de hoje (o histórico fica salvo). O botão + adiciona exercícios. O banner mostra qual treino cai hoje no ciclo de 2 dias de treino e 2 de descanso. Se você pular um dia, abra o treino que vai fazer e toque em "Hoje vou fazer o…" para ajustar o ciclo.
+- **Treino**: escolha Lower A, Upper A, Lower B ou Upper B e toque em "Iniciar treino". Cada exercício já mostra a meta de carga de hoje. Para salvar um exercício é obrigatório marcar se foi fácil, médio ou pesado: é isso que calcula a próxima meta. No fim, "Finalizar treino" mostra o tempo e o que sobe na próxima vez. Iniciar um treino diferente do previsto ajusta o ciclo de 2 dias de treino e 2 de descanso. Fora do treino, tocar num exercício só edita (nome, carga, séries). O botão + adiciona exercícios.
 - **Corpo**: silhueta de frente e de costas, colorida pela carga média de cada grupo muscular, com a lista de médias e máximos.
 - **Dieta**: plano alimentar com caixas para marcar o que já comeu e contador de água (meta de 3 L). Tudo é desmarcado sozinho quando vira o dia. Use "Editar lista" para remover itens e o botão + para adicionar.
 
