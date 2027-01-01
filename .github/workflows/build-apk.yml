@@ -3,6 +3,7 @@ name: Build APK
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -24,7 +25,14 @@ jobs:
       - name: Compilar APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew testDebugUnitTest assembleDebug --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: telas
+          path: app/build/telas/
+          if-no-files-found: ignore
 
       - name: Renomear APK
         run: cp app/build/outputs/apk/debug/app-debug.apk MeuTreino.apk
@@ -34,7 +42,9 @@ jobs:
           name: MeuTreino-apk
           path: MeuTreino.apk
 
+      # Só o main vira release; pull request apenas compila e testa
       - name: Publicar release com o APK
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
