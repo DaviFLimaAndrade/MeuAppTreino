@@ -69,6 +69,8 @@ data class AppData(
     val programaVersao: Int = 1,
     /** Histórico dos dias anteriores, para o gráfico de constância. */
     val dietaHist: List<DiaDieta> = emptyList(),
+    /** Rotina do dia (aba Hoje): dentes, pele, cabelo, horários e lembretes. */
+    val rotina: Rotina = rotinaPadrao(),
 )
 
 // ---------- Constantes ----------
@@ -112,9 +114,12 @@ fun fmtData(iso: String): String =
 fun parseKg(s: String): Double? = s.trim().replace(',', '.').toDoubleOrNull()
 
 /** Índice do treino de hoje, ou -1 se for descanso. */
-fun AppData.treinoDeHoje(): Int {
-    val inicio = runCatching { LocalDate.parse(cicloInicio) }.getOrDefault(LocalDate.now())
-    val dias = ChronoUnit.DAYS.between(inicio, LocalDate.now())
+fun AppData.treinoDeHoje(): Int = treinoEm(LocalDate.now())
+
+/** Índice do treino no dia [d], ou -1 se for descanso. */
+fun AppData.treinoEm(d: LocalDate): Int {
+    val inicio = runCatching { LocalDate.parse(cicloInicio) }.getOrDefault(d)
+    val dias = ChronoUnit.DAYS.between(inicio, d)
     val pos = Math.floorMod(dias, 8L).toInt()
     return CICLO[pos]
 }
@@ -301,6 +306,7 @@ fun AppData.novoDia(data: String): AppData {
         aguaMl = 0,
         dietaData = data,
         dietaHist = hist,
+        rotina = fecharRotina(runCatching { LocalDate.parse(dietaData) }.getOrDefault(LocalDate.now())),
     )
 }
 

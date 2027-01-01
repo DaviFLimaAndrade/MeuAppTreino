@@ -3,19 +3,17 @@ package com.davi.meutreino
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -23,11 +21,13 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 
 class MainActivity : ComponentActivity() {
     private lateinit var store: Store
@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        store = Store(applicationContext)
+        store = Store.get(applicationContext)
         setContent {
             AppTheme {
                 App(store)
@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         store.checkNewDay()
+        Lembretes.agendar(applicationContext, store.data)
     }
 }
 
@@ -62,44 +63,38 @@ fun AppTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = scheme, content = content)
 }
 
+enum class Aba(val titulo: String) { HOJE("Hoje"), TREINOS("Treinos"), PROXIMO("Próximo"), CORPO("Corpo"), DIETA("Dieta") }
+
 @Composable
 fun App(store: Store) {
-    var aba by rememberSaveable { mutableIntStateOf(0) }
+    var aba by rememberSaveable { mutableStateOf(Aba.HOJE) }
+    BackHandler(enabled = aba != Aba.HOJE) { aba = Aba.HOJE }
     Scaffold(
-        bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = aba == 0,
-                    onClick = { aba = 0 },
-                    icon = { Icon(Icons.Filled.List, contentDescription = null) },
-                    label = { Text("Treinos") },
-                )
-                NavigationBarItem(
-                    selected = aba == 1,
-                    onClick = { aba = 1 },
-                    icon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
-                    label = { Text("Próximo") },
-                )
-                NavigationBarItem(
-                    selected = aba == 2,
-                    onClick = { aba = 2 },
-                    icon = { Icon(Icons.Filled.Person, contentDescription = null) },
-                    label = { Text("Corpo") },
-                )
-                NavigationBarItem(
-                    selected = aba == 3,
-                    onClick = { aba = 3 },
-                    icon = { Icon(Icons.Filled.CheckCircle, contentDescription = null) },
-                    label = { Text("Dieta") },
-                )
+        topBar = {
+            Surface {
+                TabRow(selectedTabIndex = aba.ordinal, modifier = Modifier.statusBarsPadding()) {
+                    Aba.entries.forEach { a ->
+                        // Conteúdo próprio: o texto padrão da Tab tem margem demais para 5 abas
+                        Tab(selected = aba == a, onClick = { aba = a }) {
+                            Text(
+                                a.titulo,
+                                modifier = Modifier.padding(vertical = 14.dp),
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
+                }
             }
         }
     ) { padding ->
         when (aba) {
-            0 -> TreinosScreen(store, padding)
-            1 -> ProximoScreen(store, padding)
-            2 -> CorpoScreen(store, padding)
-            else -> DietaScreen(store, padding)
+            Aba.HOJE -> HojeScreen(store, padding) { aba = it }
+            Aba.TREINOS -> TreinosScreen(store, padding)
+            Aba.PROXIMO -> ProximoScreen(store, padding)
+            Aba.CORPO -> CorpoScreen(store, padding)
+            Aba.DIETA -> DietaScreen(store, padding)
         }
     }
 }

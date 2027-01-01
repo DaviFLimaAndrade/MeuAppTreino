@@ -117,7 +117,7 @@ fun DietaScreen(store: Store, padding: PaddingValues) {
                     item(key = "h_$r") {
                         val ok = itens.count { it.feito }
                         Text(
-                            "$r  ($ok/${itens.size})",
+                            "${data.horarioRefeicao(r).hora} · ${nomeRefeicao(r)}  ($ok/${itens.size})",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -280,18 +280,23 @@ private fun NovoItemDialog(onDismiss: () -> Unit, onSave: (String, String) -> Un
     )
 }
 
-/** Gráfico de barras com a % da dieta cumprida em cada um dos últimos 14 dias. */
 @Composable
 private fun ConstanciaCard(data: AppData) {
-    val hoje = LocalDate.now()
     val porData = data.dietaHist.associateBy { it.data }
-    val dias = (13 downTo 0).map { hoje.minusDays(it.toLong()) }
-    val pct: List<Float?> = dias.map { d ->
+    GraficoConstancia("Constância (14 dias)", "Barra cheia = 80% ou mais do plano. Cinza = sem registro.") { d ->
         val iso = d.toString()
         if (iso == data.dietaData) {
             if (data.dieta.isEmpty()) null else data.dieta.count { it.feito } / data.dieta.size.toFloat()
         } else porData[iso]?.let { h -> if (h.total == 0) null else h.feitos / h.total.toFloat() }
     }
+}
+
+/** Gráfico de barras com a parte cumprida ([valor], de 0 a 1) em cada um dos últimos 14 dias. */
+@Composable
+fun GraficoConstancia(titulo: String, rodape: String, valor: (LocalDate) -> Float?) {
+    val hoje = LocalDate.now()
+    val dias = (13 downTo 0).map { hoje.minusDays(it.toLong()) }
+    val pct: List<Float?> = dias.map(valor)
     val validos = pct.filterNotNull()
     val media = if (validos.isEmpty()) 0f else validos.average().toFloat()
     val bons = validos.count { it >= 0.8f }
@@ -308,7 +313,7 @@ private fun ConstanciaCard(data: AppData) {
 
     Card(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Constância (14 dias)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(titulo, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
                 "Média ${(media * 100).roundToInt()}% · $bons dia${if (bons == 1) "" else "s"} com 80%+ · sequência: $seq",
                 style = MaterialTheme.typography.bodyMedium,
@@ -350,7 +355,7 @@ private fun ConstanciaCard(data: AppData) {
                 }
             }
             Text(
-                "Barra cheia = 80% ou mais do plano. Cinza = sem registro. O histórico começa a contar a partir desta versão.",
+                rodape,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
