@@ -6,15 +6,13 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
+import android.graphics.Canvas
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
@@ -49,9 +47,14 @@ class RotinaTest {
         Store.get(app).update { Padrao.dados() }
     }
 
-    private fun foto(nome: String) {
+    private fun foto(cena: ActivityScenario<MainActivity>, nome: String) {
         val f = File("build/telas/$nome.png").apply { parentFile!!.mkdirs() }
-        f.outputStream().use { tela.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        cena.onActivity { a ->
+            val v = a.window.decorView
+            val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+            v.draw(Canvas(bmp))
+            f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
     }
 
     @Test fun dadosAntigosContinuamAbrindo() {
@@ -137,24 +140,24 @@ class RotinaTest {
     }
 
     @Test fun abreTodasAsTelas() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { cena ->
             tela.waitForIdle()
-            foto("1-hoje")
+            foto(cena, "1-hoje")
             tela.onNodeWithText("Beber um copo de água").performClick()
             tela.onNodeWithText("1 de 7").assertExists()
             tela.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Constância da rotina (14 dias)"))
-            foto("2-hoje-fim")
+            foto(cena, "2-hoje-fim")
             tela.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Editar rotina"))
             tela.onNodeWithText("Editar rotina").performClick()
             tela.waitForIdle()
-            foto("3-editar")
+            foto(cena, "3-editar")
             tela.onNodeWithText("Vitamina C").performClick()
             tela.onNodeWithText("Editar item").assertExists()
             tela.onNodeWithText("Cancelar").performClick()
             listOf("Treinos", "Próximo", "Corpo", "Dieta").forEachIndexed { i, a ->
                 tela.onAllNodesWithText(a).onFirst().performClick()
                 tela.waitForIdle()
-                foto("${4 + i}-$a")
+                foto(cena, "${4 + i}-$a")
             }
         }
     }
