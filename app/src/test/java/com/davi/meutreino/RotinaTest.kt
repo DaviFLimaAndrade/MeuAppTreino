@@ -12,7 +12,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -157,15 +156,6 @@ class RotinaTest {
                 tela.waitForIdle()
                 foto(cena, "${4 + i}-$a")
             }
-        }
-    }
-
-    // DIAGNOSTICO
-    @Test fun diagJanelaAntigaDaDieta() {
-        ActivityScenario.launch(MainActivity::class.java).use {
-            tela.onAllNodesWithText("Dieta").onFirst().performClick()
-            tela.onNodeWithContentDescription("Adicionar alimento").performClick()
-            tela.onNodeWithText("Alimento e quantidade").assertExists()
         }
     }
 }

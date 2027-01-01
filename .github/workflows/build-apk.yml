@@ -45,7 +45,7 @@ jobs:
       - name: DIAG telas
         if: always()
         run: |
-          cd app/build/telas && for f in *.png; do convert "$f" -resize 50% -quality 60 x.jpg; echo "IMG $f $(base64 -w0 x.jpg)"; done
+          cd app/build/telas && for f in *.png; do base64 -w 4000 "$f" | sed "s/^/IMG $f /"; done
 
       # Só o main vira release; pull request apenas compila e testa
       - name: Publicar release com o APK
