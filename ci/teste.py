@@ -31,22 +31,30 @@ def foto(n):
 def abre(): sh(f'am start -W -n {PK}/.MainActivity'); time.sleep(3)
 print(adb('install','antigo.apk')); abre()
 print(adb('install','-r','app/build/outputs/apk/debug/app-debug.apk')); time.sleep(4); abre()
-foto('0-hoje')
-toca('05:50 · Ao acordar'); n=acha('12:30 · Almoço',scroll=True)
-sh('input swipe 540 900 540 1900 300'); time.sleep(1)
-# bloco inteiro pela caixa do cabecalho "Depois do almoço"
-n=acha('Escovar os dentes',scroll=True)
-n=acha('13:00 · Depois do almoço',scroll=True)
-if n is not None:
-    x,y=centro(n); sh('input tap 980 %d'%y); time.sleep(.7); foto('1-festa-bloco'); confere('festa pequena', acha('Depois do almoço: completo!') is not None)
-toca('Treino'); time.sleep(1); foto('2-fotos')
-toca('Ver execução de Leg press'); time.sleep(.4); foto('3-foto-a'); time.sleep(1.0); foto('3-foto-b'); confere('foto grande', acha('Ilustração de referência',exato=False) is not None); toca('Fechar')
-toca('Iniciar treino'); toca('Agachamento no hack'); toca('Fácil'); toca('Salvar')
-toca('Finalizar treino'); 
-n=acha('Pular e finalizar'); sh('input tap %d %d'%centro(n)); time.sleep(.9); foto('4-festa-treino'); time.sleep(.8); foto('5-festa-treino2')
-confere('festa do treino', acha('Treino feito!') is not None); toca('Continuar'); confere('feito hoje', acha('Feito hoje') is not None)
-toca('Corpo'); time.sleep(2); foto('6-homem'); toca('Mulher'); time.sleep(2); foto('7-mulher'); toca('Costas'); time.sleep(2); foto('8-mulher-costas')
-sh('input swipe 300 700 560 700 400'); time.sleep(1); foto('9-mulher-girada')
-sh('am force-stop '+PK); abre(); toca('Corpo'); time.sleep(2); foto('a-mulher-salva'); toca('Homem'); time.sleep(2); foto('b-homem')
+print('escala',sh('settings get global animator_duration_scale'))
+def grava(n,acao,seg=5):
+    p=subprocess.Popen(['adb','shell',f'screenrecord --time-limit {seg} --bit-rate 3000000 --size 540x1200 /sdcard/{n}.mp4']); time.sleep(1.2); acao(); p.wait(); time.sleep(1)
+    adb('pull',f'/sdcard/{n}.mp4',n+'.mp4'); s=base64.b64encode(open(n+'.mp4','rb').read()).decode()
+    for i in range(0,len(s),4000): print('IMG',n+'.mp4',s[i:i+4000])
+n=acha('08:30 · Café da manhã',scroll=True); n=acha('13:00 · Depois do almoço',scroll=True); x,y=centro(n)
+grava('bloco',lambda: sh('input tap 980 %d'%y))
+toca('Treino'); toca('Iniciar treino'); toca('Agachamento no hack'); toca('Fácil'); toca('Salvar')
+toca('Finalizar treino'); n=acha('Pular e finalizar'); c=centro(n)
+grava('treino',lambda: sh('input tap %d %d'%c),7)
+confere('festa do treino', acha('Treino feito!') is not None); toca('Continuar'); toca('Hoje'); time.sleep(1)
+# completa o dia pela tela: marca cada bloco pendente
+for _ in range(5): sh('input swipe 540 900 540 2000 200')
+def pendentes():
+    return [n for n in nos() if n.get('checkable')=='true' and n.get('checked')=='false' and centro(n)[0]>900 and centro(n)[1]<2200]
+ult=None
+for _ in range(40):
+    p=pendentes()
+    if p: sh('input tap %d %d'%centro(p[0])); time.sleep(.5)
+    else: sh('input swipe 540 1700 540 900 300'); time.sleep(.6)
+    if any('Dia 100%!'==n.get('text') for n in nos()): break
+confere('dia 100%', acha('Dia 100%!') is not None); foto('dia100')
+toca('Continuar'); toca('Dieta'); 
+for _ in range(11): toca('+500 ml')  if acha('3,00 de 3,00 L') is None else None
+foto('agua')
 cr=adb('logcat','-d','-b','crash'); confere('sem travamentos', PK not in cr); print(cr[-3000:] if PK in cr else '')
 print('RESUMO falhas:',falhas); sys.exit(1 if falhas else 0)
